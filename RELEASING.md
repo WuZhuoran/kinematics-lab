@@ -1,0 +1,60 @@
+# Releasing
+
+Kinematics Lab has not published a release yet. This document defines how
+releases will work so the first one follows the same process as later ones.
+Release automation is planned; until then, the maintainer follows these steps
+manually.
+
+## Versioning
+
+- Use [Semantic Versioning](https://semver.org/) with `v`-prefixed tags, such
+  as `v0.1.0`.
+- While the version is `0.x`, a minor version may include breaking changes.
+  Patch versions contain fixes only.
+- Treat changes to the session data format (manifest, pose Parquet schemas)
+  and to the `CameraSource` or `FramePacket` contracts as breaking. Describe
+  how to migrate existing recordings.
+- Pre-releases use suffixes such as `v0.1.0-rc.1`.
+- Each release has a GitHub milestone with the same name. The milestone
+  defines its scope.
+
+## What every release states
+
+Release notes distinguish:
+
+- **Verified on hardware:** measured results with the exact hardware, JetPack,
+  CUDA, TensorRT, Spinnaker and firmware versions, linked to experiment issues.
+- **Verified on replay:** results from recorded clips only.
+- **Proposed or untested:** features that exist but have not been validated.
+
+Also list the model manifests and checksums used. Never attach recordings,
+participant data or model weights to a release.
+
+## Steps
+
+1. Close or move the remaining issues in the release milestone.
+2. On a `release/vX.Y.Z` branch:
+   - Move the `Unreleased` entries in [CHANGELOG.md](CHANGELOG.md) under a new
+     `vX.Y.Z` heading with the release date, add a compare link and leave an
+     empty `Unreleased` section.
+   - Update `version` and `date-released` in [CITATION.cff](CITATION.cff).
+   - Update the [hardware inventory](docs/hardware.md) with what this release
+     was tested on.
+3. Open a pull request titled `release: vX.Y.Z`, then squash-merge it.
+4. Tag the merge commit on `main` and push the tag:
+
+   ```sh
+   git switch main
+   git pull --ff-only
+   git tag -a vX.Y.Z -m "Kinematics Lab vX.Y.Z"
+   git push origin vX.Y.Z
+   ```
+
+5. Create the GitHub release from the changelog section:
+
+   ```sh
+   gh release create vX.Y.Z --title "vX.Y.Z" --notes-file <notes.md> --verify-tag
+   ```
+
+   Add `--prerelease` for release candidates.
+6. Close the milestone and announce the release in GitHub Discussions.
