@@ -1,0 +1,42 @@
+# Kinematics Lab
+
+The repository is in planning. [README](../README.md) describes the first demo;
+the [engineering plan](../docs/project-plan.md) defines milestones and acceptance
+criteria. Keep proposed capabilities distinct from measurements made on hardware.
+Do not scaffold the application as part of a planning or documentation change.
+
+## Repository checks
+
+Run `git diff --check` for unstaged edits and `git diff --cached --check` for
+staged edits. When renaming plan headings, check the README's roadmap links.
+For data exclusions, use `git check-ignore -v --no-index` with a representative
+session path and verify that model manifests remain trackable.
+
+## Planned architecture
+
+- Build a single local Python application (`kinematics_lab`) on the Jetson.
+  Implement `VideoFileSource` before Nicla Vision, then FLIR Spinnaker.
+  All three use `CameraSource`; changing camera must not change pose code.
+- A `FramePacket` feeds independent recording and inference queues. Preserve
+  `camera_id`, `frame_id`, `timestamp_ns` and `timestamp_source` through replay.
+  Live inference may drop stale frames; recording must not wait for inference.
+  Join poses to original frames by identity, not inference order.
+- Start with pretrained 2D pose on identical replay clips. The first demo
+  counts five front kicks and replays hip and knee angles. Check frame alignment
+  during a 10-minute recording with slowed inference.
+- Share tracking, geometry and motion features between Taekwondo and dance.
+  Separate movement and phase recognition from instructor-approved scoring.
+  The later dashboard consumes session data and live metrics via FastAPI and
+  WebSocket; it does not own capture or scoring.
+
+## Measurement and data conventions
+
+- Label image-plane angles and monocular depth separately from calibrated 3D.
+  Only pass synchronized, triangulated measurements to 3D coaching with a
+  calibration ID, reference frame, units, validity, confidence and reprojection
+  error in pixels. Validate accuracy against an independent reference.
+- Keep original video, annotations and derived pose data separate and local.
+  School footage is reference material, not 3D ground truth. Confirm permissions
+  for each use, including school and guardian consent for minors.
+- Keep recordings, participant data and model weights out of Git and GitHub
+  attachments. Track model manifests, versions, checksums and licenses instead.
