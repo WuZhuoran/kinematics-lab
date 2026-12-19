@@ -2,6 +2,7 @@
 name: Hardware or measurement experiment
 about: Plan a check or report results from capture, replay or motion analysis.
 title: "[Experiment] "
+labels: ["type:experiment", "status:needs-triage"]
 ---
 
 ## Question and acceptance criteria
