@@ -1,8 +1,10 @@
 # Kinematics Lab
 
 Read the [shared repository instructions](.github/copilot-instructions.md)
-for checks, frame contracts, measurement conventions and data restrictions.
-Keep those rules there so Copilot and other agents use the same guidance.
+for checks, workflow, frame contracts, measurement conventions and data
+restrictions. Keep those rules there so Copilot and other agents use the same
+guidance. The [contributing guide](CONTRIBUTING.md) and
+[data policy](DATA_POLICY.md) apply to agents as well as people.
 
 Use the [README](README.md) for the current scope and the
 [engineering plan](docs/project-plan.md) for proposed work. The current
