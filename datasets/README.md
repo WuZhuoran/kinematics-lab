@@ -1,0 +1,26 @@
+# Datasets
+
+Everything in this folder except this file is ignored by Git. Follow the
+[data policy](../DATA_POLICY.md) before adding anything here.
+
+## Layout
+
+```text
+datasets/
+├── reference/      # Instructor demonstrations, e.g. martial_arts/front_kick/
+├── experiments/    # Test captures by camera setup: nicla/, flir_single/, flir_stereo/
+└── annotations/    # movement_labels/, phase_labels/, instructor_feedback/
+```
+
+Keep raw video, annotations and derived poses in separate folders. School
+phone recordings belong in `reference/`; they are demonstrations, not 3D
+ground truth.
+
+Application sessions are written to `recordings/`, which is also ignored.
+
+## Reference annotations
+
+For each reference movement, record the movement name, instructor
+demonstration ID, start and end times, phases, expected posture and joint
+angles, common mistakes, a quality label and instructor comments. Link the
+consent record for the recording.
