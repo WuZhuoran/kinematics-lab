@@ -16,8 +16,12 @@ manually.
   and to the `CameraSource` or `FramePacket` contracts as breaking. Describe
   how to migrate existing recordings.
 - Pre-releases use suffixes such as `v0.1.0-rc.1`.
-- Each release has a GitHub milestone with the same name. The milestone
-  defines its scope.
+- Each release has a GitHub milestone whose title ends with the version, such
+  as `M1: Phase 1 accepted (v0.3.0)`. The milestone defines its scope. The
+  [delivery plan](docs/delivery-plan.md#milestones-and-releases) maps phase
+  gates to versions.
+- Generated release notes group pull requests by label, as configured in
+  [.github/release.yml](.github/release.yml).
 
 ## What every release states
 
@@ -58,5 +62,6 @@ participant data or model weights to a release.
    gh release create vX.Y.Z --title "vX.Y.Z" --notes-file <notes.md> --verify-tag
    ```
 
-   Add `--prerelease` for release candidates.
+   Add `--prerelease` for release candidates. `--generate-notes` drafts the
+   label-grouped pull request list to merge into the changelog notes.
 6. Close the milestone and announce the release in GitHub Discussions.

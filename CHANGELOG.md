@@ -18,5 +18,12 @@ released yet; see [RELEASING.md](RELEASING.md).
   path-specific instructions for Python, tests, docs, workflows and
   hardware code, agent skills, and collaboration and Jetson guides.
 - Decision to use Python 3.14 as the main Python version.
+- Delivery plan for Phases 0–2 with sprints, milestones, risks and GitHub
+  tracking conventions.
+- Reference specifications: user and software requirements, architecture,
+  test and validation plan, and research summary.
+- Decision records allowing Ultralytics YOLO-pose as a candidate model and
+  describing how delivery is tracked on GitHub.
+- Feature or task issue form and label-based release note categories.
 
 [Unreleased]: https://github.com/WuZhuoran/kinematics-lab/commits/main
