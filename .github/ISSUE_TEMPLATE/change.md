@@ -2,6 +2,7 @@
 name: Change request or problem report
 about: Propose a planning change or describe a reproducible problem.
 title: "[Change] "
+labels: ["type:change", "status:needs-triage"]
 ---
 
 ## Problem or proposed change

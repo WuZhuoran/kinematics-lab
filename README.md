@@ -26,10 +26,27 @@ not a calibrated 3D measurement.
 
 ## How to contribute now
 
-Pick a check from the [hardware checklist](docs/project-plan.md#hardware-checklist).
-Report the hardware and software versions, what you tried and what you measured
-in a [GitHub issue](https://github.com/WuZhuoran/kinematics-lab/issues/new/choose).
-Keep student recordings and identifying information out of issues and Git.
+Pick a check from the [hardware checklist](docs/project-plan.md#hardware-checklist)
+or an issue on the [project board](https://github.com/users/WuZhuoran/projects/1).
+Ask questions in [Discussions](https://github.com/WuZhuoran/kinematics-lab/discussions).
+The [contributing guide](CONTRIBUTING.md) explains the issue and pull request
+workflow.
+
+Video of real people, including minors, stays out of GitHub. Read the
+[data policy](DATA_POLICY.md) before recording or sharing anything.
+
+| Document | Purpose |
+| --- | --- |
+| [Engineering plan](docs/project-plan.md) | Phases, architecture and acceptance criteria |
+| [Decision records](docs/decisions/README.md) | Why key choices were made |
+| [Hardware inventory](docs/hardware.md) | Equipment and versions verified so far |
+| [Changelog](CHANGELOG.md) and [releasing](RELEASING.md) | What changed and how releases work |
+| [Security policy](SECURITY.md) | Private reporting of vulnerabilities and data exposure |
+
+## Citing
+
+If you use Kinematics Lab in research or a report, cite it using
+[CITATION.cff](CITATION.cff), or use **Cite this repository** on GitHub.
 
 ## License
 
