@@ -105,17 +105,25 @@ This plan changes it in four ways:
 
 ## Critical path
 
-The longest dependency chains run through the hardware:
+These are the longest chains of estimated work through the blocked-by
+relationships, by gate:
 
 ```text
-Jetson bring-up → Nicla stream → Nicla source → reference clips → BM-01 → Phase 1 acceptance
-Frame contract → recorder → inference queues → soak test ────────────────┘
-PySpin on ARM64 → Spinnaker source → sustained rate → FLIR clips → BM-03 → Phase 2 acceptance
+M0   Jetson #10 → PySpin #14 → lens coverage #15 → Phase 0 report #20
+M1   CI #17 → frame contract #22 → pose interface #27 → angles #34 → viewer #37
+       → segmentation #39 → comparison #40 → Phase 1 acceptance #43   (16 days)
+M2a  PySpin #14 → Spinnaker source #45 → camera-switch test #50
+M2   recorder #24 → reference clips #30 → BM-01 #32 → BM-03 #52 → Phase 2 acceptance #55
 ```
 
-On the [project board](https://github.com/users/WuZhuoran/projects/1), these
-issues have priority **P0**. Blocked-by relationships show what each issue
-waits for.
+Items that wait on someone or something outside the project are added to the
+critical path: the lens order ([#13](https://github.com/WuZhuoran/kinematics-lab/issues/13)),
+consent forms ([#19](https://github.com/WuZhuoran/kinematics-lab/issues/19)) and the
+Nicla stream and source ([#16](https://github.com/WuZhuoran/kinematics-lab/issues/16),
+[#26](https://github.com/WuZhuoran/kinematics-lab/issues/26)), which the reference
+clips need. On the [project board](https://github.com/users/WuZhuoran/projects/1),
+critical-path issues have priority **P0**; the remaining gate requirements are
+**P1**. Blocked-by relationships show what each issue waits for.
 
 ## Gates and decisions
 
