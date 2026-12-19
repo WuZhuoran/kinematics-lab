@@ -1,0 +1,30 @@
+# Decision records
+
+Short records of decisions that shape the architecture or workflow. Each one
+explains the context, the decision and its consequences, so later changes can
+revisit the reasoning instead of rediscovering it.
+
+| ID | Decision | Status |
+| --- | --- | --- |
+| [0001](0001-local-first-edge-processing.md) | Process data locally on the Jetson | Accepted |
+| [0002](0002-replay-before-camera-drivers.md) | Build file replay before camera drivers | Accepted |
+| [0003](0003-separate-2d-and-calibrated-3d.md) | Keep image-plane and calibrated 3D measurements separate | Accepted |
+
+## Adding a record
+
+Copy the format below into `NNNN-short-title.md` with the next number and add
+it to the table. Propose it in a pull request. To change a decision, add a new
+record and mark the old one `Superseded by NNNN`.
+
+```markdown
+# NNNN: Title
+
+- Status: Proposed | Accepted | Superseded by NNNN
+- Date: YYYY-MM-DD
+
+## Context
+
+## Decision
+
+## Consequences
+```

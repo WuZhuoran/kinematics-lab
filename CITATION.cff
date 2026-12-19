@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use Kinematics Lab, please cite it using these metadata."
+title: "Kinematics Lab"
+type: software
+authors:
+  - family-names: Wu
+    given-names: Zhuoran
+abstract: >-
+  Kinematics Lab is a local-first platform for analyzing human movement in
+  martial arts and dance practice. It combines camera capture, pretrained
+  pose estimation, calibrated multi-camera 3D reconstruction and
+  instructor-approved movement analysis on edge hardware.
+repository-code: "https://github.com/WuZhuoran/kinematics-lab"
+url: "https://github.com/WuZhuoran/kinematics-lab"
+license: MIT
+keywords:
+  - computer vision
+  - pose estimation
+  - biomechanics
+  - motion analysis
+  - martial arts
+  - dance
