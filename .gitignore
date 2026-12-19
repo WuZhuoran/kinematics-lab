@@ -1,3 +1,20 @@
+# Kinematics Lab: local sessions and datasets
+/recordings/
+/datasets/*
+!/datasets/README.md
+*.mp4
+*.mov
+*.avi
+*.parquet
+
+# Keep model manifests, licenses and checksums in Git, not weights or engines
+*.pt
+*.pth
+*.onnx
+*.safetensors
+*.engine
+*.plan
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]
