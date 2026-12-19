@@ -14,5 +14,8 @@ released yet; see [RELEASING.md](RELEASING.md).
 - Data policy, dataset layout and model manifest format.
 - Contribution guide, code of conduct, security policy and maintainers list.
 - Release process, citation metadata, decision records and hardware inventory.
+- Development guidance: engineering principles for people and coding agents,
+  path-specific instructions for Python, tests, docs, workflows and
+  hardware code, agent skills, and collaboration and Jetson guides.
 
 [Unreleased]: https://github.com/WuZhuoran/kinematics-lab/commits/main

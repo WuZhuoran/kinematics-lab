@@ -41,13 +41,26 @@ described in the [security policy](SECURITY.md).
    trailer the tool adds.
 4. **Open a pull request** using the template. Title it
    `<area>: <summary>`, such as `docs: Add the data policy`, and include
-   `Closes #<issue>`. Keep pull requests small enough to review in one sitting.
+   `Closes #<issue>`. For code, use the branch type with an optional scope,
+   such as `feat(capture): Add the Nicla Vision source`. Keep pull requests
+   small enough to review in one sitting.
 5. **Merge.** Pull requests are squash-merged into `main` after review, and the
    branch is deleted. The pull request title becomes the commit subject.
 
 Avoid stacked pull requests. If one change truly depends on another, open the
 second pull request only after the first is merged, or rebase it onto `main`
 and retarget it to `main` before merging.
+
+## Development guidance
+
+The engineering principles in [AGENTS.md](AGENTS.md) apply to everyone, not
+only coding agents. Conventions for Python, tests, docs, workflows and
+hardware code are in [`.github/instructions`](.github/instructions), and
+step-by-step procedures are in [`.github/skills`](.github/skills). The
+[collaboration guide](docs/development/collaboration.md) explains the issue,
+board, discussion and review workflow, and the
+[Jetson development guide](docs/development/jetson.md) covers working on the
+hardware.
 
 ## Before requesting review
 

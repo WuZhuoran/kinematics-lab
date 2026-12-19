@@ -10,7 +10,8 @@ manually.
 - Use [Semantic Versioning](https://semver.org/) with `v`-prefixed tags, such
   as `v0.1.0`.
 - While the version is `0.x`, a minor version may include breaking changes.
-  Patch versions contain fixes only.
+  Patch versions contain fixes only. Releases stay at `0.x` until the
+  `CameraSource` and `FramePacket` contracts and the session format are stable.
 - Treat changes to the session data format (manifest, pose Parquet schemas)
   and to the `CameraSource` or `FramePacket` contracts as breaking. Describe
   how to migrate existing recordings.
@@ -39,7 +40,8 @@ participant data or model weights to a release.
      empty `Unreleased` section.
    - Update `version` and `date-released` in [CITATION.cff](CITATION.cff).
    - Update the [hardware inventory](docs/hardware.md) with what this release
-     was tested on.
+     was tested on, including a row under
+     [Compatibility by release](docs/hardware.md#compatibility-by-release).
 3. Open a pull request titled `release: vX.Y.Z`, then squash-merge it.
 4. Tag the merge commit on `main` and push the tag:
 
