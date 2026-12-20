@@ -25,5 +25,7 @@ released yet; see [RELEASING.md](RELEASING.md).
 - Decision records allowing Ultralytics YOLO-pose as a candidate model and
   describing how delivery is tracked on GitHub.
 - Feature or task issue form and label-based release note categories.
+- `kinematics_lab` package skeleton with the `kinlab` command, a `uv` lockfile
+  for Python 3.14, and a CI workflow that runs ruff, mypy and pytest.
 
 [Unreleased]: https://github.com/WuZhuoran/kinematics-lab/commits/main

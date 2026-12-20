@@ -5,9 +5,8 @@ description: Conventions for GitHub Actions workflows and Dependabot.
 
 # GitHub Actions
 
-No workflows exist yet. Add them through issues such as
-[#17](https://github.com/WuZhuoran/kinematics-lab/issues/17), and keep the set
-small and readable.
+`ci.yml` checks every pull request and push to `main`. Add further workflows
+through issues, and keep the set small and readable.
 
 ## Planned workflows
 

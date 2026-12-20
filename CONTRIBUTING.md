@@ -1,9 +1,10 @@
 # Contributing to Kinematics Lab
 
-Thank you for helping. Kinematics Lab is in planning: the current milestone is
-[hardware verification](docs/project-plan.md#hardware-checklist), and no
-application code exists yet. Hardware experiments, plan reviews and
-documentation improvements are the most useful contributions right now.
+Thank you for helping. Kinematics Lab is in early development: the current
+milestone is [hardware verification](docs/project-plan.md#hardware-checklist),
+and the `kinematics_lab` package is being built issue by issue. Hardware
+experiments, plan reviews, code for open issues and documentation improvements
+are the most useful contributions right now.
 
 By participating you agree to follow the [code of conduct](CODE_OF_CONDUCT.md).
 
@@ -65,10 +66,26 @@ board, discussion and review workflow, and the
 [Jetson development guide](docs/development/jetson.md) covers working on the
 hardware.
 
+## Set up the development environment
+
+Install [uv](https://docs.astral.sh/uv/), then create the locked environment
+with Python 3.14 and run the same checks as CI:
+
+```sh
+uv sync --locked
+uv run ruff format --check
+uv run ruff check
+uv run mypy
+uv run pytest -m "not hardware"
+```
+
+The last command ends with `passed`. Tests marked `hardware` need a Jetson or a
+camera and are skipped in CI.
+
 ## Before requesting review
 
 - Run `git diff --check` and check that Markdown links and heading anchors
-  resolve. Automated checks will run on pull requests once workflows are added.
+  resolve. CI runs ruff, mypy and pytest on every pull request.
 - Add an entry under `Unreleased` in [CHANGELOG.md](CHANGELOG.md) for changes
   users or contributors would notice.
 - Record architectural or workflow decisions in
