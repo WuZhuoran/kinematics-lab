@@ -5,8 +5,8 @@ description: Python conventions for the kinematics_lab package, scripts and test
 
 # Python conventions
 
-The package is planned in [#17](https://github.com/WuZhuoran/kinematics-lab/issues/17)
-and does not exist yet. Apply these conventions as code is added.
+The package skeleton was added in [#17](https://github.com/WuZhuoran/kinematics-lab/issues/17).
+Apply these conventions to all new code.
 
 ## Project setup
 

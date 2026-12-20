@@ -1,0 +1,14 @@
+import pytest
+
+from kinematics_lab import __version__
+from kinematics_lab.cli import main
+
+
+def test_version_flag_reports_the_installed_package_version(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    with pytest.raises(SystemExit) as exit_info:
+        main(["--version"])
+
+    assert exit_info.value.code == 0
+    assert capsys.readouterr().out.strip() == f"kinlab {__version__}"

@@ -1,8 +1,9 @@
 # Kinematics Lab
 
 Kinematics Lab is a Python application for the NVIDIA Jetson Orin Nano that
-records movement with cameras and analyses it. It is in planning; no
-application code exists yet. Use the [README](README.md) for the current scope,
+records movement with cameras and analyses it. It is in early development:
+the `kinematics_lab` package and CI exist, and features land issue by issue.
+Use the [README](README.md) for the current scope,
 the [engineering plan](docs/project-plan.md) for proposed work and the
 [delivery plan](docs/delivery-plan.md) for sprints, milestones and issue
 conventions. Requirements and test cases are in [docs/specs](docs/specs/README.md).
