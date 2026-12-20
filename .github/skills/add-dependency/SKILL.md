@@ -16,10 +16,10 @@ description: Evaluate and add a Python dependency to Kinematics Lab, checking ne
    that get responses and more than one maintainer. Note any of these that
    are missing.
 
-4. **Check Jetson support.** The package needs a wheel for `aarch64` and
-   Python 3.10, or an NVIDIA Jetson build. GPU packages such as
-   `onnxruntime-gpu` come from NVIDIA's Jetson builds; record how to install
-   them in the Jetson setup script
+4. **Check Jetson support.** The package needs a `cp314` (or `abi3`) wheel
+   for `aarch64`. For GPU packages such as `onnxruntime-gpu`, the wheel must
+   also support the Jetson GPU; the general PyPI GPU wheels target server ARM.
+   Record how to install them in the Jetson setup script
    ([#18](https://github.com/WuZhuoran/kinematics-lab/issues/18)).
 
 5. **Add it with `uv`** and commit both files:

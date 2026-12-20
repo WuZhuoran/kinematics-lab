@@ -10,10 +10,14 @@ and does not exist yet. Apply these conventions as code is added.
 
 ## Project setup
 
-- Target Python 3.10, the system Python on JetPack 6.2. Don't use features
-  added later, such as `tomllib`, `typing.Self` or exception groups.
+- Use Python 3.14 ([decision 0006](../../docs/decisions/0006-use-python-3-14.md)).
+  Write current syntax: `X | None`, built-in generics such as `list[int]`, and
+  `type` aliases. Don't add `from __future__ import annotations`; 3.14
+  evaluates annotations lazily.
 - Manage the environment with `uv`, declare dependencies only in
-  `pyproject.toml` and commit `uv.lock`.
+  `pyproject.toml` with `requires-python = ">=3.14"`, and commit `uv.lock`.
+  Set `target-version = "py314"` for ruff and `python_version = "3.14"` for
+  mypy.
 - Format with `ruff format`, lint with `ruff check` and type-check with `mypy`.
   Don't argue in review about style the tools settle.
 - Keep one package, `kinematics_lab`, organized by subsystem: `capture`,

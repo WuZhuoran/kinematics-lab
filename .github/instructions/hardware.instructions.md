@@ -39,10 +39,16 @@ code behind them.
 
 ## Jetson packages
 
-- Install GPU builds of `onnxruntime-gpu` and PyTorch from NVIDIA's Jetson
-  packages for the installed JetPack. The default PyPI wheels don't use the
-  Jetson GPU.
-- The `PySpin` wheel must match the installed Spinnaker SDK version.
+- Run the application with the Python 3.14 that `uv` installs in the project
+  environment. Leave the JetPack system Python 3.10 untouched.
+- Use GPU builds of `onnxruntime-gpu` or PyTorch that support both the Jetson
+  GPU and Python 3.14. The general PyPI `aarch64` GPU wheels target server
+  ARM, and NVIDIA's JetPack 6 builds target Python 3.10. Follow the runtime
+  recorded by the Jetson setup
+  ([#18](https://github.com/WuZhuoran/kinematics-lab/issues/18) and
+  [decision 0006](../../docs/decisions/0006-use-python-3-14.md)).
+- The `PySpin` wheel must match the installed Spinnaker SDK version and
+  Python 3.14.
 - Build TensorRT engines on the device and cache them per JetPack and TensorRT
   version. Never commit them; record the versions in the engine manifest
   (see [models](../../models/README.md)).
