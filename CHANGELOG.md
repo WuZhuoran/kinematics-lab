@@ -40,5 +40,8 @@ released yet; see [RELEASING.md](RELEASING.md).
 - RTMPose backend via `rtmlib` (optional `rtmpose` extra) with Halpe-26 foot
   keypoints and YOLOX person detectors, and `kinlab overlay` to draw skeletons
   on a video.
+- Image-plane hip and knee flexion (`angles-v0.1`) with validity flags and
+  reason codes, One-Euro smoothing that keeps raw values, and a reserved 3D
+  joint record.
 
 [Unreleased]: https://github.com/WuZhuoran/kinematics-lab/commits/main

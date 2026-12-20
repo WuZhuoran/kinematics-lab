@@ -259,6 +259,13 @@ class AngleValue:
 
 Side (sagittal) camera view is required for valid hip/knee flexion in Phases 1–2. Front view supports alignment checks only.
 
+Implementation notes for `angles-v0.1` (`kinematics_lab/geometry/angles.py`):
+
+- Knee flexion ranges over 0°–180°. Hip flexion ranges over (−180°, 180°]; negative values are hip extension.
+- "Forward" is the side of the trunk line that the nose is on. If the nose lies on the trunk line, hip flexion is invalid with reason `facing_unknown`.
+- Reason codes: `missing:<keypoint>`, `low_conf:<keypoint>` (score below the threshold, default 0.3), `degenerate:<joint>` (coincident keypoints) and `facing_unknown`. Invalid angles are stored as null, never NaN.
+- Foot height is not implemented in v0.1.
+
 ## 8. Deployment
 
 | Item | Choice |
