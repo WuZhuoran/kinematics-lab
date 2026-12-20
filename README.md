@@ -4,10 +4,11 @@ Kinematics Lab is a planned, local-first tool for studying human movement.
 The goal is to let a Taekwondo student replay a kick or a dancer compare a
 routine with an instructor's demonstration and see **what changed, and when**.
 
-**Status: planning.** Start with the [engineering plan](docs/project-plan.md)
+**Status: early development.** Start with the [engineering plan](docs/project-plan.md)
 and the [delivery plan](docs/delivery-plan.md), which targets Phase 1 by April
 2027 and Phase 2 by June 2027.
-The first step is to verify the cameras, Jetson and storage before building the application.
+The replay pipeline runs on recorded clips; the cameras, Jetson and storage are
+being verified.
 
 ## The first demo: five front kicks
 
@@ -17,6 +18,32 @@ The first step is to verify the cameras, Jetson and storage before building the 
 
 The first demo uses a pretrained pose model. Its angles describe the camera view,
 not a calibrated 3D measurement.
+
+## Try the replay pipeline
+
+Status: Verified on replay on Windows x86-64 without a GPU
+([#37](https://github.com/WuZhuoran/kinematics-lab/issues/37)). This does not
+verify the Jetson or a camera.
+
+The pipeline reads a video file, estimates 2D poses, picks the main subject,
+computes image-plane hip and knee angles and replays them frame by frame. Keep
+clips and results outside the repository, as the [data policy](DATA_POLICY.md)
+requires. Download a model listed in [models](models/README.md) first.
+
+```sh
+uv sync --extra yolo
+uv run kinlab analyze clip.mp4 --model yolo11n-pose-8.4.0 \
+  --weights-dir ~/kinlab/models --data-root ~/kinlab
+uv run kinlab render clip.mp4 --out ~/kinlab/clip-review.mp4 \
+  --poses ~/kinlab/sessions/clip/derived/file-01/pose2d__yolo11n-pose-8.4.0@torch-cpu.parquet \
+  --angles ~/kinlab/sessions/clip/derived/file-01/angles__yolo11n-pose-8.4.0@torch-cpu.parquet
+```
+
+`kinlab analyze` prints the share of valid frames per angle and writes Parquet
+files and a run summary. `kinlab render` writes the clip with the skeleton and
+an angle panel; `kinlab view` takes the same arguments without `--out` and
+opens a window where space plays or pauses, `a` and `d` step one frame and `q`
+quits.
 
 ## Roadmap
 

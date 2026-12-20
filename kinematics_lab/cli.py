@@ -21,6 +21,7 @@ from kinematics_lab.storage import session_layout
 from kinematics_lab.storage.pose_store import export_csv, write_angles, write_pose2d
 from kinematics_lab.tracking.subject_selector import SubjectSelector
 from kinematics_lab.viewer.overlay import draw_pose_frame
+from kinematics_lab.viewer.player import SessionData, play, render_video
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -58,6 +59,21 @@ def build_parser() -> argparse.ArgumentParser:
     )
     analyze.add_argument("--csv", action="store_true", help="also export the tables as CSV")
     analyze.set_defaults(handler=run_analyze)
+
+    for name, help_text, handler in (
+        ("view", "step through a video with its stored skeletons and angles", run_view),
+        ("render", "write a video with stored skeletons and an angle panel", run_render),
+    ):
+        command = commands.add_parser(name, help=help_text)
+        command.add_argument("video", type=Path, help="the video that was analysed")
+        command.add_argument("--poses", type=Path, required=True, help="pose2d Parquet file")
+        command.add_argument("--angles", type=Path, required=True, help="angles Parquet file")
+        command.add_argument(
+            "--min-score", type=float, default=0.3, help="minimum keypoint confidence to draw"
+        )
+        if name == "render":
+            command.add_argument("--out", type=Path, required=True, help="MP4 file to write")
+        command.set_defaults(handler=handler)
     return parser
 
 
@@ -222,6 +238,21 @@ def write_outputs(
     results.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     written.append(results)
     return written
+
+
+def run_view(args: argparse.Namespace) -> int:
+    """Open the interactive replay viewer."""
+    play(args.video, SessionData.load(args.poses, args.angles), args.min_score)
+    return 0
+
+
+def run_render(args: argparse.Namespace) -> int:
+    """Render the replay view of every frame to a video file."""
+    count = render_video(
+        args.video, SessionData.load(args.poses, args.angles), args.out, args.min_score
+    )
+    print(f"wrote {count} frames to {args.out}")
+    return 0
 
 
 def main(argv: Sequence[str] | None = None) -> int:
