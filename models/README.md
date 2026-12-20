@@ -38,6 +38,24 @@ record any restrictions on commercial use or redistribution in `notes`.
 Results store a model ID made of the manifest name, version and runtime, for
 example `rtmpose-m-1.0.0@onnx-cpu`.
 
+## Get the weights
+
+Download each weights file from its manifest's `source_url` into a directory
+outside the repository, and point `KINLAB_MODELS_DIR` at it. Integration tests
+that need a model skip when the variable or the file is missing.
+
+```sh
+mkdir -p ~/kinlab/models
+curl -L -o ~/kinlab/models/yolo11n-pose.pt \
+  https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo11n-pose.pt
+export KINLAB_MODELS_DIR=~/kinlab/models
+uv sync --extra yolo
+uv run pytest tests/integration
+```
+
+The YOLO-pose backend needs the optional `yolo` extra, which installs
+Ultralytics and PyTorch.
+
 Engines built with TensorRT depend on the JetPack and TensorRT versions.
 Record those versions and the source model's checksum in the engine manifest.
 

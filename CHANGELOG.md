@@ -35,5 +35,7 @@ released yet; see [RELEASING.md](RELEASING.md).
 - `PoseEstimator`, `PoseFrame` and `PersonPose` contract, named `coco17` and
   `halpe26` skeletons, and a model registry that validates manifests and
   checks weights against their SHA-256.
+- Ultralytics YOLO-pose backend (optional `yolo` extra) with manifests for
+  YOLO11 and YOLO26 n and s pose models.
 
 [Unreleased]: https://github.com/WuZhuoran/kinematics-lab/commits/main
