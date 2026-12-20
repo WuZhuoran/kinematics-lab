@@ -30,5 +30,7 @@ released yet; see [RELEASING.md](RELEASING.md).
 - `FramePacket` and `CameraSource` frame contract with frame-ID gap detection
   and a reusable conformance test suite, and a decision record for host
   monotonic timestamps.
+- `VideoFileSource` replays video files through the capture path with
+  optional real-time pacing; `kinlab replay` summarises a file's frames.
 
 [Unreleased]: https://github.com/WuZhuoran/kinematics-lab/commits/main
