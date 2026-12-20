@@ -2,9 +2,11 @@
 
 Kinematics Lab is a Python application for the NVIDIA Jetson Orin Nano that
 records movement with cameras and analyses it. It is in planning; no
-application code exists yet. Use the [README](README.md) for the current scope
-and the [engineering plan](docs/project-plan.md) for proposed work. The current
-milestone is [hardware verification](docs/project-plan.md#hardware-checklist).
+application code exists yet. Use the [README](README.md) for the current scope,
+the [engineering plan](docs/project-plan.md) for proposed work and the
+[delivery plan](docs/delivery-plan.md) for sprints, milestones and issue
+conventions. Requirements and test cases are in [docs/specs](docs/specs/README.md).
+The current milestone is [hardware verification](docs/project-plan.md#hardware-checklist).
 
 This file sets out the engineering principles and the rules for coding agents.
 Project rules, such as checks, frame contracts, measurement conventions and data

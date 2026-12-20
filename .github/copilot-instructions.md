@@ -1,8 +1,11 @@
 # Kinematics Lab
 
 The repository is in planning. [README](../README.md) describes the first demo;
-the [engineering plan](../docs/project-plan.md) defines milestones and acceptance
-criteria. Keep proposed capabilities distinct from measurements made on hardware.
+the [engineering plan](../docs/project-plan.md) defines phases and acceptance
+criteria, and the [delivery plan](../docs/delivery-plan.md) defines sprints,
+milestones and issue conventions. Cite requirement and test IDs from
+[docs/specs](../docs/specs/README.md) in issues and pull requests.
+Keep proposed capabilities distinct from measurements made on hardware.
 Do not scaffold the application as part of a planning or documentation change.
 
 ## Repository checks

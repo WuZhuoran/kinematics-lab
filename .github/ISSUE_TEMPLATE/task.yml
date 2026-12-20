@@ -1,0 +1,53 @@
+name: Feature or task
+description: Plan a piece of work that implements or verifies a requirement.
+title: "[Task] "
+labels: ["type:feature", "status:needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form for planned implementation or verification work. Use the
+        experiment template for hardware or accuracy measurements. Do not attach
+        recordings, participant data or model weights.
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What should be possible when this is done, and why?
+    validations:
+      required: true
+  - type: textarea
+    id: criteria
+    attributes:
+      label: Acceptance criteria
+      description: Observable results, as a checklist.
+      value: "- [ ] "
+    validations:
+      required: true
+  - type: input
+    id: trace
+    attributes:
+      label: Trace
+      description: Requirement, test case or benchmark IDs from docs/specs, for example `SRS-CAP-005 · TC-U-004`.
+      placeholder: SRS-… · TC-…
+  - type: dropdown
+    id: phase
+    attributes:
+      label: Phase
+      description: Engineering plan phase. The maintainer adds the matching label.
+      options:
+        - "0: Hardware verification"
+        - "1: Capture and replay"
+        - "2: FLIR camera"
+        - "3: Calibrated 3D"
+        - "4: Motion analysis"
+        - "5: Taekwondo and dance modules"
+        - "6: Real-time practice"
+        - Repository or workflow
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Dependencies and notes
+      description: Issues this depends on (recorded as blocked-by relationships during triage), design notes or links.

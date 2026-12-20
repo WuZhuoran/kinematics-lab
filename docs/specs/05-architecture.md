@@ -1,0 +1,296 @@
+# 05 – Architecture & Interface Specification
+
+**Version:** 0.1 (draft) · **Implements:** `04-srs.md` (Phases 0–2) · **Design horizon:** Phase 3 compatible
+
+## 1. Architecture principles
+
+1. **Frame identity is sacred.** Every derived record joins back to (`session_id`, `camera_id`, `frame_id`).
+2. **Recording never waits for inference.** Separate queues; only the live inference queue may drop.
+3. **Same path for offline and live.** File replay and cameras implement one `CameraSource` interface.
+4. **Model-agnostic downstream.** Features and coaching logic never see model-specific formats.
+5. **2D ≠ 3D.** Image-plane, monocular-estimate and metric-3D data live in different, labelled fields.
+6. **Raw data is immutable.** Derived data can always be regenerated from raw data + manifest + model registry.
+
+## 2. Context
+
+```text
+ ┌──────────────┐   Wi-Fi (MJPEG/TCP)   ┌──────────────────────────────────────────┐
+ │ Nicla Vision │ ───────────────────► │                                          │
+ └──────────────┘                       │      Jetson Orin Nano (kinematics_lab)   │
+ ┌──────────────┐   USB3 / GigE (PySpin)│                                          │──► Local display (viewer)
+ │ FLIR camera  │ ───────────────────► │                                          │
+ └──────────────┘                       │                                          │──► SSD: /data/kinlab
+ ┌──────────────┐   files               │                                          │
+ │ Recorded clip│ ───────────────────► │                                          │
+ └──────────────┘                       └──────────────────────────────────────────┘
+```
+
+## 3. Component view
+
+```text
+ CameraSource (File | Nicla | Spinnaker)
+        │  FramePacket
+        ▼
+   FrameDispatcher ──────────────► RecordQueue (unbounded-with-alarm) ──► Recorder ──► raw frames + frames.parquet
+        │
+        └──────────► LiveQueue (bounded, drop-oldest, counted)
+                              │
+                              ▼
+                       PoseEstimator (rtmlib RTMPose | YOLO-pose)  ── ModelRegistry
+                              │  PoseFrame
+                              ▼
+                       SubjectSelector / Tracker
+                              │
+                              ▼
+                       Geometry (angles, validity, smoothing)
+                              │  FeatureFrame
+                              ▼
+                 ┌────────────┴─────────────┐
+           RepetitionSegmenter        Viewer / Comparison
+                 │                          │
+                 └──────► PoseStore (Parquet) / Results (JSON)
+ HealthMonitor (tegrastats, disk, queues) ──► health.jsonl
+```
+
+### 3.1 Package layout
+
+```text
+kinematics_lab/
+  capture/        base.py (CameraSource, FramePacket), file_source.py, nicla_source.py, spinnaker_source.py
+  recording/      dispatcher.py, recorder.py, manifest.py, transcode.py
+  pose/           base.py (PoseEstimator, PoseFrame), rtmlib_backend.py, yolo_backend.py, registry.py, benchmark.py
+  tracking/       subject_selector.py
+  geometry/       conventions.py, angles.py, filters.py
+  analysis/       repetitions.py, comparison.py, dtw.py (experimental)
+  storage/        schemas.py, pose_store.py, session_layout.py, retention.py
+  viewer/         player.py (OpenCV/Qt), overlay.py
+  monitoring/     health.py, metrics.py
+  config/         defaults.yaml, camera_profiles/*.yaml
+  cli.py          kinlab record | replay | analyze | view | compare | benchmark | health | retention
+tests/            unit/, integration/, hardware/ (marked), data/ (small synthetic fixtures)
+docs/             this document set
+```
+
+## 4. Runtime and concurrency model
+
+| Thread / process | Responsibility | Queue in | Queue out | Drop policy |
+|---|---|---|---|---|
+| Capture thread (per camera) | `read()` from source; stamp `timestamp_ns` | — | Dispatcher | Never drops; device drops detected via frame counter |
+| Dispatcher | Fan-out to recorder and live queues | Capture | RecordQueue, LiveQueue | LiveQueue: drop-oldest, counted |
+| Recorder process | Write raw frames + metadata | RecordQueue | Disk | Never drops; overrun alarm at high-water mark |
+| Inference worker | Pose estimation | LiveQueue | Feature pipeline | N/A |
+| Feature/analysis | Angles, validity, segmentation | Pose results | Store, viewer | N/A |
+| Health monitor | 1 Hz system metrics | — | health.jsonl | N/A |
+
+- The recorder runs in a **separate process** (multiprocessing with shared-memory frame buffers) to avoid GIL contention with inference.
+- LiveQueue default size: 2 frames (provisional) → favours freshness.
+- Offline `analyze` mode reads `FileReplaySource` with LiveQueue replaced by a blocking queue (no drops).
+
+## 5. Interfaces and data contracts
+
+### 5.1 `FramePacket`
+
+```python
+@dataclass(frozen=True)
+class FramePacket:
+    session_id: str
+    camera_id: str                  # e.g. "nicla-01", "flir-21345678"
+    frame_id: int                   # strictly increasing per camera
+    timestamp_ns: int               # host CLOCK_MONOTONIC at frame receipt
+    timestamp_source: Literal["host_monotonic", "device", "replay_original"]
+    image: np.ndarray               # HxWx3 uint8 BGR, or HxW raw Bayer (pixel_format says which)
+    pixel_format: str               # "BGR8", "BayerRG8", "Mono8", ...
+    device_frame_id: int | None = None
+    device_timestamp_ns: int | None = None
+    exposure_us: float | None = None
+    gain_db: float | None = None
+```
+
+### 5.2 `CameraSource`
+
+```python
+class CameraSource(Protocol):
+    camera_id: str
+    def open(self, settings: CameraSettings) -> CameraInfo: ...   # returns applied (read-back) settings
+    def read(self, timeout_s: float = 1.0) -> FramePacket | None: ...  # None = timeout; raises CaptureError on fatal
+    def close(self) -> None: ...
+    def stats(self) -> CaptureStats: ...   # frames, device drops, incomplete frames, reconnects
+```
+
+| Implementation | Transport | Frame ID source | Notes |
+|---|---|---|---|
+| `FileReplaySource` | Local files | Original recorded IDs | Optional real-time pacing using original timestamps |
+| `NiclaSource` | Wi-Fi (as provided by official OpenMV streaming example) | Host counter + optional counter embedded by Nicla script | Reconnect with logged gap |
+| `SpinnakerSource` | PySpin USB3/GigE | Device `FrameID` + host counter | Read-back of ExposureTime, Gain, BalanceRatio, AcquisitionFrameRate, TriggerMode |
+
+### 5.3 `CameraSettings` profile (YAML)
+
+```yaml
+profile: flir_front_dojang_v1
+camera_model: "TBD (Phase 0)"
+pixel_format: BayerRG8
+width: 1440
+height: 1080
+offset_x: 0
+offset_y: 0
+acquisition_frame_rate: 60.0     # provisional
+exposure_us: 1500                # short exposure to limit motion blur (provisional)
+gain_db: 6.0
+white_balance: {mode: off, red: 1.45, blue: 1.80}
+trigger: {mode: off, source: Line0, activation: RisingEdge}   # Phase 3 ready
+```
+
+### 5.4 `PoseEstimator` and `PoseFrame`
+
+```python
+class PoseEstimator(Protocol):
+    model_entry: ModelRegistryEntry
+    def warmup(self, n: int = 20) -> None: ...
+    def infer(self, frame: FramePacket) -> PoseFrame: ...
+
+@dataclass
+class PersonPose:
+    person_id: int                  # local to frame; tracker assigns track_id
+    bbox_xyxy: tuple[float, float, float, float]
+    keypoints_px: np.ndarray        # (K, 2) float32, image pixels
+    scores: np.ndarray              # (K,) float32 in [0, 1]
+    skeleton: str                   # "halpe26" | "coco17" | "wholebody133"
+
+@dataclass
+class PoseFrame:
+    session_id: str
+    camera_id: str
+    frame_id: int
+    timestamp_ns: int               # copied from FramePacket
+    persons: list[PersonPose]
+    model_id: str                   # registry key
+    inference_ms: float
+    space: Literal["image_plane"] = "image_plane"
+```
+
+Backends: `RtmlibBackend` (RTMPose/RTMO via ONNX Runtime CPU/CUDA or TensorRT) and `YoloPoseBackend`
+(Ultralytics YOLO11/YOLO26-pose, PyTorch or TensorRT export; allowed by decision 0004). Backend-specific keypoint orders are mapped to the
+named-skeleton definitions in `geometry/conventions.py`.
+
+### 5.5 Feature records
+
+```python
+@dataclass
+class AngleValue:
+    name: str                       # "hip_flexion_R"
+    value_deg: float | None
+    valid: bool
+    reason: str | None              # "low_conf:knee_R", "missing", ...
+    space: Literal["image_plane", "monocular_estimate", "metric_3d"]
+    convention_version: str         # e.g. "angles-v0.1"
+```
+
+### 5.6 Reserved 3D observation (Phase 3, not populated in Phases 1–2)
+
+| Field | Type | Unit |
+|---|---|---|
+| joint | str | — |
+| x, y, z | float | metres |
+| reference_frame | str | e.g. `world_charuco_v1` |
+| confidence | float | 0–1 |
+| reprojection_error_px | float | pixels |
+| calibration_id | str | — |
+| n_views | int | — |
+
+## 6. Storage layout and schemas
+
+```text
+/data/kinlab/                         (outside Git; group-restricted 0750)
+  registry/models.json                (model registry)
+  consent/consent_register.csv        (data steward only)
+  sessions/<session_id>/
+    manifest.json
+    raw/<camera_id>/frames/…          (raw/lossless images or chunked container)
+    raw/<camera_id>/frames.parquet    (frame metadata)
+    derived/<camera_id>/video.mp4     (post-session transcode, for viewing)
+    derived/<camera_id>/pose2d__<model_id>.parquet
+    derived/<camera_id>/angles__<model_id>.parquet
+    derived/results__<run_id>.json    (repetitions, summaries)
+    annotations/                      (instructor labels; never overwritten by software)
+    logs/app.jsonl, logs/health.jsonl
+```
+
+### 6.1 `manifest.json` (example)
+
+```json
+{
+  "schema_version": "0.1",
+  "session_id": "2027-02-20T10-15-03Z_tkd-frontkick_s001",
+  "created_utc": "2027-02-20T10:15:03Z",
+  "consent": {"consent_id": "C-0007", "subject_is_minor": false, "uses": ["recording", "analysis"]},
+  "retention_until": "2028-02-20",
+  "movement": {"discipline": "taekwondo", "label": "front_kick", "planned_reps": 5},
+  "software": {"kinematics_lab": "0.3.0", "git_commit": "abc1234", "jetpack": "6.2.x"},
+  "cameras": [{"camera_id": "nicla-01", "model": "Arduino Nicla Vision", "settings_profile": "nicla_default",
+               "applied_settings": {}, "calibration_id": null}],
+  "files": [{"path": "raw/nicla-01/frames.parquet", "sha256": "…"}],
+  "runs": [{"run_id": "r001", "model_id": "rtmpose-m-halpe26@onnx-trt-fp16", "mode": "offline"}]
+}
+```
+
+### 6.2 Parquet schemas
+
+| File | Key columns | Other columns |
+|---|---|---|
+| `frames.parquet` | session_id, camera_id, frame_id | timestamp_ns, timestamp_source, device_frame_id, device_timestamp_ns, exposure_us, gain_db, drop_before (int), file_ref |
+| `pose2d__*.parquet` | session_id, camera_id, frame_id, track_id, keypoint | x_px, y_px, score, model_id, inference_ms, discarded_live (bool) |
+| `angles__*.parquet` | session_id, camera_id, frame_id, track_id, angle | value_deg, valid, reason, space, convention_version, smoothed (bool) |
+
+### 6.3 Model registry entry
+
+```json
+{"model_id": "rtmpose-m-halpe26@onnx-trt-fp16", "family": "RTMPose", "variant": "m", "skeleton": "halpe26",
+ "input_size": [192, 256], "runtime": "tensorrt-fp16", "file": "rtmpose-m_halpe26.onnx",
+ "sha256": "…", "source_url": "…", "licence": "Apache-2.0", "training_data_terms": "TBC", "added": "2027-02-10"}
+```
+
+## 7. Angle conventions (v0.1, image plane)
+
+| Angle | Definition | 0° | Positive |
+|---|---|---|---|
+| Knee flexion (L/R) | 180° − ∠(hip, knee, ankle) | Straight leg | Flexion |
+| Hip flexion (L/R) | Signed angle between trunk line (mid-shoulder → mid-hip, reversed) and thigh (hip → knee) | Thigh aligned with trunk | Thigh forward of trunk (camera side view) |
+| Foot height (L/R) | Vertical pixel distance of big-toe/heel above stance-foot heel, normalised by leg length in px | — | Up |
+
+Side (sagittal) camera view is required for valid hip/knee flexion in Phases 1–2. Front view supports alignment checks only.
+
+## 8. Deployment
+
+| Item | Choice |
+|---|---|
+| OS / SDK | JetPack 6.2.x (Ubuntu 22.04, CUDA 12.6, TensorRT 10.3) — exact version recorded in Phase 0 |
+| Python | 3.14 installed by `uv` in the project environment; JetPack's system Python 3.10 left untouched; lock file committed ([decision 0006](../decisions/0006-use-python-3-14.md)) |
+| Inference | `onnxruntime-gpu` (Jetson build for Python 3.14, to be confirmed in Phase 0) and/or TensorRT engines built on-device; engines cached per JetPack version |
+| Camera SDK | Spinnaker + PySpin ARM64 wheel matching SDK version |
+| Power | 25 W or MAXN SUPER mode; active cooling; mode logged per session |
+| Storage | NVMe SSD mounted at `/data`, ext4, `noatime` |
+| Services | CLI first; FastAPI/WebSocket service deferred to Phase 6 |
+
+## 9. Error handling
+
+| Condition | Behaviour |
+|---|---|
+| Camera disconnect | Log, attempt reconnect (N tries); gap recorded as drop event; session continues or stops per config |
+| Record queue high-water | Alarm in UI + log; recording continues; if hard limit reached, stop recording cleanly and finalise manifest |
+| Disk below threshold | Refuse start; if during recording, stop cleanly before full |
+| Inference exception | Log, mark frame as `pose_failed`; pipeline continues |
+| Thermal throttle detected | Logged in health; flagged in session report |
+| Missing consent | Recording refused |
+
+## 10. Architecture decision records (ADRs)
+
+| ADR | Decision | Rationale | Status |
+|---|---|---|---|
+| ADR-001 | RTMPose via `rtmlib` and Ultralytics YOLO-pose are co-candidates; BM-01 selects the default | RTMPose: Halpe-26 foot keypoints, ONNX/TensorRT without mmcv. YOLO: fast TensorRT export on Jetson, COCO-17 unless retrained with feet | Proposed (licence constraint lifted by [decision 0004](../decisions/0004-allow-ultralytics-yolo-pose.md)) |
+| ADR-002 | Default skeleton Halpe-26 | Foot keypoints needed for kicks | Proposed |
+| ADR-003 | Capture to raw/lossless, transcode to MP4 after session | Avoid CPU encoder bottleneck on Orin Nano; preserve original | Proposed – verify in Phase 0 |
+| ADR-004 | Host `CLOCK_MONOTONIC` as primary timestamp; device timestamps stored too | One clock across sources; Phase 3 sync analysis | Proposed |
+| ADR-005 | Recorder in separate process | Avoid GIL contention, isolate failures | Proposed |
+| ADR-006 | Parquet for poses/angles, JSON for manifest/results | Columnar, typed, joinable by frame identity | Accepted (from plan) |
+| ADR-007 | CLI + OpenCV/Qt viewer in Phases 1–2; web dashboard deferred | Fastest path to traceable demo | Proposed |
+| ADR-008 | Pose2Sim used as offline reference for Phase 3, not as runtime dependency | Independent check of own triangulation | Proposed |

@@ -1,0 +1,61 @@
+# Kinematics Lab specifications (v0.2, draft for review)
+
+Reference specifications for a local motion-analysis engine that coaches
+Taekwondo and dance on an NVIDIA Jetson Orin Nano. They cover **Phase 0
+(equipment), Phase 1 (one camera, one person, 2D)** and **Phase 2 (one FLIR
+camera)**, the committed scope for the first 3?6 months. Phases 3?6 appear only
+as roadmap items and design constraints.
+
+These documents are reference material. The [delivery plan](../delivery-plan.md)
+is authoritative for schedule, milestones and GitHub tracking, and the
+[engineering plan](../project-plan.md) for phase goals. Accepted decisions live
+in [docs/decisions](../decisions/README.md).
+
+| # | Document | Purpose |
+|---|---|---|
+| 01 | [Project plan (draft)](01-project-plan.md) | Original scope, schedule, roles and risks; superseded by the delivery plan |
+| 02 | [Research summary](02-research-summary.md) | 2020?2026 landscape, shortlist, licences, corrections |
+| 03 | [User requirements (URS)](03-urs.md) | What users need (`URS-xxx`) |
+| 04 | [Software requirements (SRS)](04-srs.md) | What the software shall do (`SRS-xxx`), traced to URS |
+| 05 | [Architecture and interfaces](05-architecture.md) | Modules, data contracts, interfaces, proposed ADRs |
+| 06 | [Test and validation plan](06-test-plan.md) | Test levels, environments, test cases (`TC-xxx`), acceptance |
+
+## Traceability chain
+
+```text
+URS-xxx  ???  SRS-xxx  ???  Architecture component / interface  ???  TC-xxx  ???  Test report evidence
+```
+
+Every SRS requirement lists its parent URS IDs and verification method. Every
+test case lists the SRS IDs it verifies. The traceability matrix is in the
+[test plan, ?10](06-test-plan.md#10-traceability-matrix-srs--urs--tc).
+GitHub issues carry the same IDs in their **Trace** field so the board can be
+filtered by requirement or test case.
+
+## Conventions
+
+- **Shall** = mandatory; **should** = recommended; **may** = optional.
+- Priority: **M** (Must), **S** (Should), **C** (Could).
+- Numeric targets marked **(provisional)** are engineering proposals to be
+  confirmed after Phase 0 measurements.
+- Dates are **proposed** planning dates, not delivery commitments.
+
+## Differences from the repository documents
+
+- `FileReplaySource` here is the `VideoFileSource` of
+  [decision 0002](../decisions/0002-replay-before-camera-drivers.md). The
+  frame-contract design review settles one name.
+- `ADR-001` ? `ADR-008` in the [architecture](05-architecture.md#10-architecture-decision-records-adrs)
+  are proposals. When accepted, each becomes a numbered record in
+  [docs/decisions](../decisions/README.md).
+- The project uses Python 3.14, not JetPack's system Python 3.10
+  ([decision 0006](../decisions/0006-use-python-3-14.md)).
+- Ultralytics YOLO-pose is a full candidate model, not a benchmark-only
+  baseline ([decision 0004](../decisions/0004-allow-ultralytics-yolo-pose.md)).
+
+## Status
+
+| Version | Date | Change |
+|---|---|---|
+| 0.1 | 2026-12-18 | Initial draft from engineering plan v0.1 and research review |
+| 0.2 | 2026-12-18 | Added to the repository; YOLO-pose licence restriction lifted for Phases 0?2; schedule moved to the delivery plan; Python 3.14 |

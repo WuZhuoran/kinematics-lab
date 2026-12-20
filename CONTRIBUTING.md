@@ -23,6 +23,9 @@ described in the [security policy](SECURITY.md).
   [experiment template](.github/ISSUE_TEMPLATE/experiment.md).
 - **Proposed changes and reproducible problems:** open an issue with the
   [change template](.github/ISSUE_TEMPLATE/change.md).
+- **Planned implementation or verification work:** use the
+  [feature or task form](.github/ISSUE_TEMPLATE/task.yml) and give the
+  requirement or test case IDs from the [specifications](docs/specs/README.md).
 - **Picking up work:** look for issues labeled `good first issue` or
   `help wanted` on the
   [project board](https://github.com/users/WuZhuoran/projects/1), and comment on
@@ -86,12 +89,20 @@ reference used. Reprojection error alone does not show metric accuracy.
 
 ## Labels
 
+Each issue has one `type:*` label, one or more `area:*` labels and a `phase:*`
+label. Priority and sprint are project fields, not labels. The
+[delivery plan](docs/delivery-plan.md#how-the-plan-maps-to-github) describes
+milestones, epics, sub-issues, blocked-by relationships and board fields.
+
 | Label | Use |
 | --- | --- |
-| `type:experiment`, `type:change`, `type:bug`, `type:docs` | What kind of work the issue is |
-| `area:capture`, `area:pose`, `area:geometry`, `area:motion`, `area:coaching`, `area:app`, `area:data`, `area:repo` | Which part of the system it touches |
+| `type:epic`, `type:feature`, `type:experiment`, `type:test`, `type:change`, `type:bug`, `type:docs`, `type:chore` | What kind of work the issue is |
+| `area:capture`, `area:pose`, `area:motion`, `area:geometry`, `area:viewer`, `area:coaching`, `area:app`, `area:platform`, `area:data`, `area:repo` | Which part of the system it touches |
 | `phase:0` … `phase:6` | Engineering plan phase |
-| `status:needs-triage`, `status:blocked` | Workflow state |
+| `status:needs-triage`, `status:blocked`, `status:needs-decision` | Waiting states |
+| `severity:1`, `severity:2`, `severity:3` | Defect severity; `severity:1` blocks a phase gate |
+| `evidence:hardware`, `evidence:replay` | Whether results come from a live camera or replayed clips |
+| `scope:stretch`, `breaking-change` | Can slip without blocking a gate; changes data formats or contracts |
 | `good first issue`, `help wanted` | Open for contributors |
 
 Releases are tracked with milestones; see [RELEASING.md](RELEASING.md).

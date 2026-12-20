@@ -1,0 +1,32 @@
+# Categories for automatically generated release notes.
+# See RELEASING.md and docs/delivery-plan.md for the label scheme.
+changelog:
+  exclude:
+    labels:
+      - duplicate
+      - invalid
+      - wontfix
+  categories:
+    - title: Breaking changes
+      labels:
+        - breaking-change
+    - title: Features
+      labels:
+        - type:feature
+    - title: Experiments and measurements
+      labels:
+        - type:experiment
+        - type:test
+    - title: Fixes
+      labels:
+        - type:bug
+    - title: Documentation and planning
+      labels:
+        - type:docs
+        - type:change
+    - title: Tooling and maintenance
+      labels:
+        - type:chore
+    - title: Other changes
+      labels:
+        - "*"

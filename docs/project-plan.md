@@ -6,6 +6,10 @@ Build one local motion-analysis engine for Taekwondo and dance. First establish
 that a recorded frame can be traced to a pose and a measurement. Then validate
 3D reconstruction before using it to give technique feedback.
 
+The [delivery plan](delivery-plan.md) schedules Phases 0–2 into sprints and
+milestones. Detailed requirements and test cases are in the
+[specifications](specs/README.md).
+
 ## Hardware checklist
 
 **Phase 0: verify the equipment.** Record versions, settings and measured results
@@ -36,8 +40,10 @@ Build the first prototype in this order:
 2. Record source video and a session manifest. Add the Nicla adapter after
    verifying its stream. Keep recording independent of inference.
 3. Run pretrained person detection and 2D pose estimation. Benchmark RTMPose
-   and a lightweight YOLO Pose baseline on identical clips before selecting a
-   model. Start with PyTorch; defer ONNX and TensorRT optimization until profiling.
+   and Ultralytics YOLO-pose on identical clips before selecting a model
+   ([decision 0004](decisions/0004-allow-ultralytics-yolo-pose.md)). Start with
+   the runtime each library provides; compare ONNX Runtime and TensorRT in the
+   benchmark, and defer further optimization until profiling.
 4. Draw a skeleton, calculate image-plane angles and save timestamped keypoints.
    Check a T-pose, walking, squats, a front kick and a simple dance movement.
 5. Segment the five repetitions, replay the session and compare two recordings.
