@@ -14,6 +14,9 @@ from kinematics_lab.capture.base import (
     FramePacket,
     host_monotonic_ns,
 )
+from kinematics_lab.geometry.conventions import SKELETONS
+from kinematics_lab.pose.base import PersonPose, PoseFrame
+from kinematics_lab.pose.registry import ModelManifest
 
 
 class FakeCameraSource:
@@ -70,3 +73,59 @@ class FakeCameraSource:
 
     def stats(self) -> CaptureStats:
         return self._stats
+
+
+def make_manifest(skeleton: str = "coco17") -> ModelManifest:
+    """A manifest for a model that does not exist, for tests."""
+    return ModelManifest(
+        name="fake-pose",
+        version="0.0.1",
+        task="2d-pose",
+        source_url="https://example.invalid/fake-pose.pt",
+        license="MIT",
+        license_url="https://example.invalid/LICENSE",
+        sha256="0" * 64,
+        file_name="fake-pose.pt",
+        skeleton=skeleton,
+        input_size=(64, 64),
+        notes="Synthetic test model.",
+    )
+
+
+class FakePoseEstimator:
+    """Returns one person whose keypoints all sit at (frame pixel value, frame pixel value).
+
+    Because `FakeCameraSource` encodes the frame ID in the pixel value, a test
+    can tell which frame a pose was computed from.
+    """
+
+    def __init__(self, skeleton: str = "coco17") -> None:
+        self.manifest = make_manifest(skeleton)
+        self.warmed_up = 0
+
+    @property
+    def model_id(self) -> str:
+        return self.manifest.model_id("fake-cpu")
+
+    def warmup(self, n: int = 20) -> None:
+        self.warmed_up += n
+
+    def infer(self, frame: FramePacket) -> PoseFrame:
+        count = len(SKELETONS[self.manifest.skeleton].keypoints)
+        value = float(frame.image[0, 0, 0])
+        person = PersonPose(
+            person_id=0,
+            bbox_xyxy=(0.0, 0.0, float(frame.image.shape[1]), float(frame.image.shape[0])),
+            keypoints_px=np.full((count, 2), value, dtype=np.float32),
+            scores=np.ones(count, dtype=np.float32),
+            skeleton=self.manifest.skeleton,
+        )
+        return PoseFrame(
+            session_id=frame.session_id,
+            camera_id=frame.camera_id,
+            frame_id=frame.frame_id,
+            timestamp_ns=frame.timestamp_ns,
+            persons=[person],
+            model_id=self.model_id,
+            inference_ms=0.0,
+        )

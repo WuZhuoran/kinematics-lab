@@ -19,13 +19,24 @@ Name the manifest `<model>-<version>.json`:
   "sha256": "<64 hex characters>",
   "file_name": "rtmpose-m.pth",
   "keypoint_format": "COCO-17",
-  "input_size": [256, 192],
+  "input_size": [192, 256],
   "notes": "Pretrained; not fine-tuned on project data."
 }
 ```
 
 The values above are placeholders. Check the license before adding a model and
 record any restrictions on commercial use or redistribution in `notes`.
+
+`kinematics_lab.pose.registry` loads these manifests and checks them:
+
+- The file name must be `<name>-<version>.json`.
+- `keypoint_format` is `COCO-17` or `Halpe-26`, the named skeletons in
+  `kinematics_lab.geometry.conventions`.
+- `input_size` is `[width, height]` in pixels.
+- Before a model is used, the weights file's SHA-256 must match `sha256`.
+
+Results store a model ID made of the manifest name, version and runtime, for
+example `rtmpose-m-1.0.0@onnx-cpu`.
 
 Engines built with TensorRT depend on the JetPack and TensorRT versions.
 Record those versions and the source model's checksum in the engine manifest.

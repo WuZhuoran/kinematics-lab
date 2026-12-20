@@ -13,6 +13,8 @@ from kinematics_lab.capture.base import (
     iter_frames,
     opened,
 )
+from kinematics_lab.geometry.conventions import SKELETONS
+from kinematics_lab.pose.base import PoseEstimator, PoseFrame
 
 
 def assert_camera_source_conforms(
@@ -44,3 +46,35 @@ def assert_camera_source_conforms(
         assert packet.image.dtype == np.uint8
         assert packet.image.shape == (info.height, info.width, *channels)
     return packets
+
+
+def assert_pose_estimator_conforms(estimator: PoseEstimator, frame: FramePacket) -> PoseFrame:
+    """Run one inference, check the pose contract and return the result."""
+    estimator.warmup(1)
+
+    result = estimator.infer(frame)
+
+    assert (result.session_id, result.camera_id, result.frame_id) == (
+        frame.session_id,
+        frame.camera_id,
+        frame.frame_id,
+    )
+    assert result.timestamp_ns == frame.timestamp_ns
+    assert result.model_id == estimator.model_id
+    assert result.model_id.startswith(estimator.manifest.key + "@")
+    assert result.space == "image_plane"
+    assert result.inference_ms >= 0
+    height, width = frame.image.shape[:2]
+    for person in result.persons:
+        keypoint_count = len(SKELETONS[person.skeleton].keypoints)
+        assert person.skeleton == estimator.manifest.skeleton
+        assert person.keypoints_px.shape == (keypoint_count, 2)
+        assert person.keypoints_px.dtype == np.float32
+        assert person.scores.shape == (keypoint_count,)
+        assert person.scores.dtype == np.float32
+        assert float(person.scores.min()) >= 0
+        assert float(person.scores.max()) <= 1
+        x1, y1, x2, y2 = person.bbox_xyxy
+        assert -1 <= x1 <= x2 <= width + 1
+        assert -1 <= y1 <= y2 <= height + 1
+    return result
