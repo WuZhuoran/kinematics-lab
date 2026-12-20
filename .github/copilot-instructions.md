@@ -22,7 +22,9 @@ branches. Add user-visible changes under `Unreleased` in
 [CHANGELOG.md](../CHANGELOG.md), record architectural decisions in
 [docs/decisions](../docs/decisions/README.md) and follow
 [RELEASING.md](../RELEASING.md) for versions. Release workflows are planned
-but not yet added.
+but not yet added. Engineering principles and agent rules are in
+[AGENTS.md](../AGENTS.md); path-specific conventions are in
+[instructions](instructions) and procedures in [skills](skills).
 
 ## Planned architecture
 

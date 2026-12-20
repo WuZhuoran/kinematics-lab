@@ -40,3 +40,11 @@ coverage at the working distance. Add a row per tested configuration:
 
 | Camera | Lens | Resolution | Measured FPS | Distance | Full body in frame | Evidence |
 | --- | --- | --- | --- | --- | --- | --- |
+
+## Compatibility by release
+
+Each release adds a row for the configuration it was verified on. Only list
+configurations with an `evidence:hardware` issue.
+
+| Release | JetPack | Python | Cameras and SDKs | Power mode | Evidence |
+| --- | --- | --- | --- | --- | --- |
