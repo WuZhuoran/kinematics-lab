@@ -17,5 +17,6 @@ released yet; see [RELEASING.md](RELEASING.md).
 - Development guidance: engineering principles for people and coding agents,
   path-specific instructions for Python, tests, docs, workflows and
   hardware code, agent skills, and collaboration and Jetson guides.
+- Decision to use Python 3.14 as the main Python version.
 
 [Unreleased]: https://github.com/WuZhuoran/kinematics-lab/commits/main

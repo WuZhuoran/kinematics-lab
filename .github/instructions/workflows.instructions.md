@@ -13,7 +13,7 @@ small and readable.
 
 | File | Trigger | Does |
 | --- | --- | --- |
-| `ci.yml` | Pull requests and pushes to `main` | `uv sync --locked`, `ruff format --check`, `ruff check`, `mypy`, `pytest -m "not hardware"` on `ubuntu-latest` with Python 3.10 |
+| `ci.yml` | Pull requests and pushes to `main` | `uv sync --locked`, `ruff format --check`, `ruff check`, `mypy`, `pytest -m "not hardware"` on `ubuntu-latest` with Python 3.14 |
 | `docs.yml` | Pull requests touching docs; pushes to `main` | `mkdocs build --strict`, `lychee` and `codespell`; deploys to GitHub Pages from `main` |
 | `pr-lint.yml` | Pull request opened, edited or synchronized | Checks the `<area>: <summary>` title and that the body links an issue |
 | `codeql.yml` | Pull requests, `main` and weekly | CodeQL for Python and Actions |

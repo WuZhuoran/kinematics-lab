@@ -18,6 +18,7 @@ cooling and long-run expectations.
    /usr/local/cuda/bin/nvcc --version | tail -n 1
    sudo nvpmodel -q
    sudo jetson_clocks --show
+   uv run python --version
    python3 --version
    df -h
    git rev-parse HEAD
