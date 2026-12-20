@@ -61,7 +61,8 @@ def assert_pose_estimator_conforms(estimator: PoseEstimator, frame: FramePacket)
     )
     assert result.timestamp_ns == frame.timestamp_ns
     assert result.model_id == estimator.model_id
-    assert result.model_id.startswith(estimator.manifest.key + "@")
+    assert result.model_id.startswith(estimator.manifest.key)
+    assert result.model_id.count("@") == 1
     assert result.space == "image_plane"
     assert result.inference_ms >= 0
     height, width = frame.image.shape[:2]

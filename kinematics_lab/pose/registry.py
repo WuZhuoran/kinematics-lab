@@ -23,9 +23,9 @@ _REQUIRED_TEXT = (
     "license_url",
     "sha256",
     "file_name",
-    "keypoint_format",
     "notes",
 )
+_TASKS = ("2d-pose", "person-detection")
 
 
 class ModelManifestError(Exception):
@@ -45,7 +45,7 @@ class ModelManifest:
         license_url: Link to the license text.
         sha256: Checksum of the weights file, 64 lowercase hex characters.
         file_name: Name of the weights file.
-        skeleton: Named skeleton of the keypoints the model emits.
+        skeleton: Named skeleton of the keypoints a `2d-pose` model emits; `None` for detectors.
         input_size: Model input (width, height) in pixels.
         notes: Training data and its restrictions.
     """
@@ -58,9 +58,20 @@ class ModelManifest:
     license_url: str
     sha256: str
     file_name: str
-    skeleton: SkeletonName
+    skeleton: SkeletonName | None
     input_size: tuple[int, int]
     notes: str
+
+    @property
+    def pose_skeleton(self) -> SkeletonName:
+        """Skeleton of a pose model.
+
+        Raises:
+            ModelManifestError: The model is not a pose model.
+        """
+        if self.skeleton is None:
+            raise ModelManifestError(f"{self.key} is a {self.task} model, not a pose model")
+        return self.skeleton
 
     @property
     def key(self) -> str:
@@ -87,12 +98,19 @@ def load_manifest(path: Path) -> ModelManifest:
     sha256 = data["sha256"]
     if len(sha256) != 64 or any(c not in "0123456789abcdef" for c in sha256):
         raise ModelManifestError(f"{path}: sha256 must be 64 lowercase hex characters")
-    skeleton = _SKELETON_BY_FORMAT.get(data["keypoint_format"])
-    if skeleton is None or skeleton not in SKELETONS:
-        raise ModelManifestError(
-            f"{path}: keypoint_format {data['keypoint_format']!r} is not one of "
-            f"{sorted(_SKELETON_BY_FORMAT)}"
-        )
+    if data["task"] not in _TASKS:
+        raise ModelManifestError(f"{path}: task must be one of {_TASKS}")
+    keypoint_format = data.get("keypoint_format")
+    skeleton: SkeletonName | None = None
+    if data["task"] == "2d-pose":
+        skeleton = _SKELETON_BY_FORMAT.get(keypoint_format)  # type: ignore[arg-type]
+        if skeleton is None or skeleton not in SKELETONS:
+            raise ModelManifestError(
+                f"{path}: keypoint_format {keypoint_format!r} is not one of "
+                f"{sorted(_SKELETON_BY_FORMAT)}"
+            )
+    elif keypoint_format is not None:
+        raise ModelManifestError(f"{path}: a {data['task']} model has no keypoint_format")
     size = data.get("input_size")
     if (
         not isinstance(size, list)

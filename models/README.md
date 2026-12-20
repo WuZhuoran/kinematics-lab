@@ -54,7 +54,19 @@ uv run pytest tests/integration
 ```
 
 The YOLO-pose backend needs the optional `yolo` extra, which installs
-Ultralytics and PyTorch.
+Ultralytics and PyTorch. The RTMPose backend needs the `rtmpose` extra, which
+installs `rtmlib` and ONNX Runtime, and a person detector manifest
+(`task: person-detection`, no `keypoint_format`). Its ONNX files come from
+zips: extract `end2end.onnx` and save it under the manifest's `file_name`.
+
+Draw skeletons on a clip to check a model:
+
+```sh
+uv sync --extra rtmpose
+uv run kinlab overlay clip.mp4 --out overlay.mp4 \
+  --model rtmpose-m-halpe26-4d3e73dd --detector yolox-m-humanart-c2c7a14a \
+  --weights-dir "$KINLAB_MODELS_DIR"
+```
 
 Engines built with TensorRT depend on the JetPack and TensorRT versions.
 Record those versions and the source model's checksum in the engine manifest.

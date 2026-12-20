@@ -68,6 +68,24 @@ def test_malformed_manifest_is_rejected_with_the_field_name(
         load_manifest(path)
 
 
+def test_person_detector_manifest_has_no_skeleton(tmp_path: Path) -> None:
+    data = manifest_data(task="person-detection")
+    del data["keypoint_format"]
+
+    manifest = load_manifest(write_manifest(tmp_path, data))
+
+    assert manifest.skeleton is None
+    with pytest.raises(ModelManifestError, match="not a pose model"):
+        _ = manifest.pose_skeleton
+
+
+def test_person_detector_manifest_with_keypoints_is_rejected(tmp_path: Path) -> None:
+    path = write_manifest(tmp_path, manifest_data(task="person-detection"))
+
+    with pytest.raises(ModelManifestError, match="has no keypoint_format"):
+        load_manifest(path)
+
+
 def test_manifest_file_must_be_named_after_model_and_version(tmp_path: Path) -> None:
     path = tmp_path / "renamed.json"
     path.write_text(json.dumps(manifest_data()), encoding="utf-8")

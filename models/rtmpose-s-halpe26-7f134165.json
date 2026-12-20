@@ -1,0 +1,16 @@
+{
+  "name": "rtmpose-s-halpe26",
+  "version": "7f134165",
+  "task": "2d-pose",
+  "source_url": "https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/onnx_sdk/rtmpose-s_simcc-body7_pt-body7-halpe26_700e-256x192-7f134165_20230605.zip",
+  "license": "Apache-2.0",
+  "license_url": "https://github.com/open-mmlab/mmpose/blob/main/LICENSE",
+  "sha256": "85c5d669aa0b0c7969799ea9e0620d3b8c1d3c2b6878243e98a1ef8351457986",
+  "file_name": "rtmpose-s-halpe26.onnx",
+  "keypoint_format": "Halpe-26",
+  "input_size": [
+    192,
+    256
+  ],
+  "notes": "ONNX export from the OpenMMLab RTMPose project, as used by rtmlib. Extract end2end.onnx from the zip at source_url and save it as rtmpose-s-halpe26.onnx. Version is the upstream checkpoint hash. Training data: Body7 (AI Challenger, COCO, CrowdPose, Halpe, MPII, PoseTrack18, sub-JHMDB); some of these datasets are limited to research use, so training-data terms are to be confirmed before any commercial use. Not fine-tuned on project data."
+}

@@ -18,6 +18,10 @@ kinlab = "kinematics_lab.cli:main"
 yolo = [
     "ultralytics>=8.3",
 ]
+rtmpose = [
+    "onnxruntime>=1.23",
+    "rtmlib>=0.0.16",
+]
 
 [dependency-groups]
 dev = [
@@ -29,6 +33,11 @@ dev = [
 [build-system]
 requires = ["uv_build>=0.14,<0.15"]
 build-backend = "uv_build"
+
+[tool.uv]
+# rtmlib requires opencv-contrib-python as well as opencv-python; both install `cv2`
+# and conflict. rtmlib uses only core OpenCV, so never install the contrib build.
+override-dependencies = ["opencv-contrib-python; sys_platform == 'never'"]
 
 [tool.uv.build-backend]
 module-root = ""
@@ -49,7 +58,7 @@ packages = ["kinematics_lab"]
 
 [[tool.mypy.overrides]]
 # Optional extras without type information; imported lazily by their backends.
-module = ["ultralytics", "ultralytics.*"]
+module = ["ultralytics", "ultralytics.*", "rtmlib", "rtmlib.*"]
 ignore_missing_imports = true
 follow_imports = "skip"
 

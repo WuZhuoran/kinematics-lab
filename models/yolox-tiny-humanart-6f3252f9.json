@@ -1,0 +1,15 @@
+{
+  "name": "yolox-tiny-humanart",
+  "version": "6f3252f9",
+  "task": "person-detection",
+  "source_url": "https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/onnx_sdk/yolox_tiny_8xb8-300e_humanart-6f3252f9.zip",
+  "license": "Apache-2.0",
+  "license_url": "https://github.com/open-mmlab/mmpose/blob/main/LICENSE",
+  "sha256": "ceb11c07298f95c50d7c5abeb906d03340c85f23aa79e3e66966e7fb6c307250",
+  "file_name": "yolox-tiny-humanart.onnx",
+  "input_size": [
+    416,
+    416
+  ],
+  "notes": "ONNX export from the OpenMMLab RTMPose project, as used by rtmlib. Extract end2end.onnx from the zip at source_url and save it as yolox-tiny-humanart.onnx. Version is the upstream checkpoint hash. Training data: COCO and Human-Art; training-data terms are to be confirmed before any commercial use. Not fine-tuned on project data."
+}
