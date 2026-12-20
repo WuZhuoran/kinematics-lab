@@ -42,9 +42,10 @@ filtered by requirement or test case.
 
 ## Differences from the repository documents
 
-- `FileReplaySource` here is the `VideoFileSource` of
-  [decision 0002](../decisions/0002-replay-before-camera-drivers.md). The
-  frame-contract design review settles one name.
+- [Decision 0007](../decisions/0007-host-monotonic-frame-contract.md) names
+  the replay source `VideoFileSource`, as in
+  [decision 0002](../decisions/0002-replay-before-camera-drivers.md); older
+  drafts called it `FileReplaySource`.
 - `ADR-001` ? `ADR-008` in the [architecture](05-architecture.md#10-architecture-decision-records-adrs)
   are proposals. When accepted, each becomes a numbered record in
   [docs/decisions](../decisions/README.md).
