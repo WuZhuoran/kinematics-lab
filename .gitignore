@@ -1,5 +1,6 @@
 # Kinematics Lab: local sessions and datasets
 /recordings/
+/sessions/
 /datasets/*
 !/datasets/README.md
 *.mp4

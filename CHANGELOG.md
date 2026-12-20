@@ -46,5 +46,8 @@ released yet; see [RELEASING.md](RELEASING.md).
 - Offline analysis that runs every frame through pose estimation, main-subject
   selection and angles, marks inference errors `pose_failed` and continues;
   `kinlab analyze` prints a per-angle summary.
+- Parquet storage of 2D poses and raw and smoothed angles keyed by frame
+  identity, with a schema version, CSV export and a reserved 3D joint schema;
+  `kinlab analyze --data-root` writes them with a run summary.
 
 [Unreleased]: https://github.com/WuZhuoran/kinematics-lab/commits/main

@@ -2,18 +2,23 @@
 
 import argparse
 import itertools
+import json
 import logging
 from collections.abc import Sequence
+from datetime import UTC, datetime
 from pathlib import Path
 
 import cv2
 
 from kinematics_lab import __version__
-from kinematics_lab.analysis.offline import OfflineRunStats, analyze_offline
+from kinematics_lab.analysis.offline import AnalyzedFrame, OfflineRunStats, analyze_offline
 from kinematics_lab.capture.base import CameraSettings, iter_frames, opened
 from kinematics_lab.capture.file_source import VideoFileSource
-from kinematics_lab.geometry.angles import ANGLE_NAMES
+from kinematics_lab.geometry.angles import ANGLE_NAMES, CONVENTION_VERSION
 from kinematics_lab.pose.loader import create_estimator
+from kinematics_lab.pose.registry import load_registry
+from kinematics_lab.storage import session_layout
+from kinematics_lab.storage.pose_store import export_csv, write_angles, write_pose2d
 from kinematics_lab.tracking.subject_selector import SubjectSelector
 from kinematics_lab.viewer.overlay import draw_pose_frame
 
@@ -48,6 +53,10 @@ def build_parser() -> argparse.ArgumentParser:
     analyze.add_argument("--camera-id", default="file-01", help="camera name for the frames")
     analyze.add_argument("--session-id", help="session name; defaults to the file name")
     add_model_arguments(analyze)
+    analyze.add_argument(
+        "--data-root", type=Path, help="write poses, angles and a run summary under this directory"
+    )
+    analyze.add_argument("--csv", action="store_true", help="also export the tables as CSV")
     analyze.set_defaults(handler=run_analyze)
     return parser
 
@@ -132,17 +141,17 @@ def run_analyze(args: argparse.Namespace) -> int:
         device=args.device,
     )
     estimator.warmup(3)
-    source = VideoFileSource(
-        args.video, camera_id=args.camera_id, session_id=args.session_id or args.video.stem
-    )
+    session_id = args.session_id or args.video.stem
+    source = VideoFileSource(args.video, camera_id=args.camera_id, session_id=session_id)
     stats = OfflineRunStats()
-    valid: dict[str, list[float]] = {name: [] for name in ANGLE_NAMES}
     with opened(source, CameraSettings()) as info:
         selector = SubjectSelector((info.width, info.height))
-        for frame in analyze_offline(source, estimator, selector, stats, min_score=args.min_score):
-            for angle in frame.angles:
-                if angle.value_deg is not None:
-                    valid[angle.name].append(angle.value_deg)
+        frames = list(analyze_offline(source, estimator, selector, stats, min_score=args.min_score))
+    valid: dict[str, list[float]] = {name: [] for name in ANGLE_NAMES}
+    for frame in frames:
+        for angle in frame.angles:
+            if angle.value_deg is not None:
+                valid[angle.name].append(angle.value_deg)
     print(f"{args.video.name}: {stats.frames} frames with {estimator.model_id}")
     print(
         f"pose_failed {stats.pose_failed}, no subject {stats.no_subject}, "
@@ -154,7 +163,65 @@ def run_analyze(args: argparse.Namespace) -> int:
         share = 100 * len(values) / max(stats.frames, 1)
         low, high = (min(values), max(values)) if values else (float("nan"), float("nan"))
         print(f"{name:<16} {share:5.1f}%  {low:9.1f}  {high:9.1f}")
+    if args.data_root is not None:
+        written = write_outputs(args, estimator.manifest.key, estimator.model_id, frames, stats)
+        for path in written:
+            print(f"wrote {path}")
     return 0
+
+
+def write_outputs(
+    args: argparse.Namespace,
+    model_key: str,
+    model_id: str,
+    frames: list[AnalyzedFrame],
+    stats: OfflineRunStats,
+) -> list[Path]:
+    """Write the run's poses, angles and summary into the session layout."""
+    session_id = frames[0].session_id if frames else (args.session_id or args.video.stem)
+    root: Path = args.data_root
+    pose_path = session_layout.pose2d_path(root, session_id, args.camera_id, model_id)
+    angles_path = session_layout.angles_path(root, session_id, args.camera_id, model_id)
+    write_pose2d(pose_path, frames)
+    write_angles(angles_path, frames)
+    written = [pose_path, angles_path]
+    if args.csv:
+        for parquet in (pose_path, angles_path):
+            export_csv(parquet, parquet.with_suffix(".csv"))
+            written.append(parquet.with_suffix(".csv"))
+    created = datetime.now(UTC)
+    run_id = f"{created:%Y%m%dT%H%M%SZ}"
+    manifest = load_registry(args.manifests_dir)[model_key]
+    summary = {
+        "schema_version": "0.1",
+        "run_id": run_id,
+        "created_utc": created.isoformat(timespec="seconds"),
+        "mode": "offline",
+        "session_id": session_id,
+        "camera_id": args.camera_id,
+        "source_file": args.video.name,
+        "model": {
+            "model_id": model_id,
+            "manifest": model_key,
+            "sha256": manifest.sha256,
+            "license": manifest.license,
+            "detector": args.detector,
+        },
+        "angles": {"convention_version": CONVENTION_VERSION, "space": "image_plane"},
+        "min_score": args.min_score,
+        "stats": {
+            "frames": stats.frames,
+            "pose_failed": stats.pose_failed,
+            "no_subject": stats.no_subject,
+            "throughput_fps": round(stats.throughput_fps, 2),
+            "mean_inference_ms": round(stats.inference_ms_total / max(stats.frames, 1), 2),
+        },
+        "files": [path.relative_to(root).as_posix() for path in written],
+    }
+    results = session_layout.results_path(root, session_id, run_id)
+    results.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    written.append(results)
+    return written
 
 
 def main(argv: Sequence[str] | None = None) -> int:
