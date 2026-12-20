@@ -9,9 +9,12 @@ from pathlib import Path
 import cv2
 
 from kinematics_lab import __version__
+from kinematics_lab.analysis.offline import OfflineRunStats, analyze_offline
 from kinematics_lab.capture.base import CameraSettings, iter_frames, opened
 from kinematics_lab.capture.file_source import VideoFileSource
+from kinematics_lab.geometry.angles import ANGLE_NAMES
 from kinematics_lab.pose.loader import create_estimator
+from kinematics_lab.tracking.subject_selector import SubjectSelector
 from kinematics_lab.viewer.overlay import draw_pose_frame
 
 
@@ -37,6 +40,15 @@ def build_parser() -> argparse.ArgumentParser:
     add_model_arguments(overlay)
     overlay.add_argument("--max-frames", type=int, help="stop after this many frames")
     overlay.set_defaults(handler=run_overlay)
+
+    analyze = commands.add_parser(
+        "analyze", help="estimate poses and angles on every frame of a video"
+    )
+    analyze.add_argument("video", type=Path, help="video file to analyse")
+    analyze.add_argument("--camera-id", default="file-01", help="camera name for the frames")
+    analyze.add_argument("--session-id", help="session name; defaults to the file name")
+    add_model_arguments(analyze)
+    analyze.set_defaults(handler=run_analyze)
     return parser
 
 
@@ -107,6 +119,41 @@ def run_overlay(args: argparse.Namespace) -> int:
             writer.release()
     print(f"wrote {count} frames to {args.out} with {estimator.model_id}")
     print(f"mean inference {total_ms / max(count, 1):.1f} ms per frame")
+    return 0
+
+
+def run_analyze(args: argparse.Namespace) -> int:
+    """Run offline analysis on a video and print a summary of the angles."""
+    estimator = create_estimator(
+        args.model,
+        manifests_dir=args.manifests_dir,
+        weights_dir=args.weights_dir,
+        detector_key=args.detector,
+        device=args.device,
+    )
+    estimator.warmup(3)
+    source = VideoFileSource(
+        args.video, camera_id=args.camera_id, session_id=args.session_id or args.video.stem
+    )
+    stats = OfflineRunStats()
+    valid: dict[str, list[float]] = {name: [] for name in ANGLE_NAMES}
+    with opened(source, CameraSettings()) as info:
+        selector = SubjectSelector((info.width, info.height))
+        for frame in analyze_offline(source, estimator, selector, stats, min_score=args.min_score):
+            for angle in frame.angles:
+                if angle.value_deg is not None:
+                    valid[angle.name].append(angle.value_deg)
+    print(f"{args.video.name}: {stats.frames} frames with {estimator.model_id}")
+    print(
+        f"pose_failed {stats.pose_failed}, no subject {stats.no_subject}, "
+        f"throughput {stats.throughput_fps:.1f} fps, "
+        f"mean inference {stats.inference_ms_total / max(stats.frames, 1):.1f} ms"
+    )
+    print("angle            valid   min (deg)  max (deg)   [2D image plane]")
+    for name, values in valid.items():
+        share = 100 * len(values) / max(stats.frames, 1)
+        low, high = (min(values), max(values)) if values else (float("nan"), float("nan"))
+        print(f"{name:<16} {share:5.1f}%  {low:9.1f}  {high:9.1f}")
     return 0
 
 
