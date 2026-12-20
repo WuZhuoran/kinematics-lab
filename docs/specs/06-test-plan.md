@@ -24,7 +24,7 @@
 
 | ID | Environment | Use |
 |---|---|---|
-| ENV-CI | GitHub/Azure pipeline, x86 Linux, Python 3.10 | Unit tests, lint, type checks |
+| ENV-CI | GitHub/Azure pipeline, x86 Linux, Python 3.14 | Unit tests, lint, type checks |
 | ENV-DEV | Developer PC (optional NVIDIA GPU) | Fast iteration, offline benchmark pre-runs |
 | ENV-JET | Jetson Orin Nano 8 GB, JetPack 6.2.x, NVMe SSD, active cooling; power mode recorded | Integration, performance |
 | ENV-HIL-N | ENV-JET + Nicla Vision on dedicated 2.4 GHz network | Phase 1 HIL |

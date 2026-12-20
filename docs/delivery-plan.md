@@ -159,6 +159,7 @@ formally waived, and no `severity:1` issue is open.
 | R7 | Consent delays data collection | Start in S1; developer and adult volunteers first | [#19](https://github.com/WuZhuoran/kinematics-lab/issues/19) |
 | R8 | The Jetson throttles during long runs | Active cooling; log clocks and temperature | [#33](https://github.com/WuZhuoran/kinematics-lab/issues/33), [#54](https://github.com/WuZhuoran/kinematics-lab/issues/54) |
 | R9 | One developer's capacity | S8 slack, S13 buffer and the slip rule | This plan |
+| R10 | No Jetson GPU runtime or PySpin wheel for Python 3.14 | Check in Phase 0; record the working build or propose a superseding decision | [#10](https://github.com/WuZhuoran/kinematics-lab/issues/10), [#14](https://github.com/WuZhuoran/kinematics-lab/issues/14), [#18](https://github.com/WuZhuoran/kinematics-lab/issues/18), [0006](decisions/0006-use-python-3-14.md) |
 
 ## How the plan maps to GitHub
 

@@ -48,6 +48,8 @@ filtered by requirement or test case.
 - `ADR-001` ? `ADR-008` in the [architecture](05-architecture.md#10-architecture-decision-records-adrs)
   are proposals. When accepted, each becomes a numbered record in
   [docs/decisions](../decisions/README.md).
+- The project uses Python 3.14, not JetPack's system Python 3.10
+  ([decision 0006](../decisions/0006-use-python-3-14.md)).
 - Ultralytics YOLO-pose is a full candidate model, not a benchmark-only
   baseline ([decision 0004](../decisions/0004-allow-ultralytics-yolo-pose.md)).
 
@@ -56,4 +58,4 @@ filtered by requirement or test case.
 | Version | Date | Change |
 |---|---|---|
 | 0.1 | 2026-12-18 | Initial draft from engineering plan v0.1 and research review |
-| 0.2 | 2026-12-18 | Added to the repository; YOLO-pose licence restriction lifted for Phases 0?2; schedule moved to the delivery plan |
+| 0.2 | 2026-12-18 | Added to the repository; YOLO-pose licence restriction lifted for Phases 0?2; schedule moved to the delivery plan; Python 3.14 |

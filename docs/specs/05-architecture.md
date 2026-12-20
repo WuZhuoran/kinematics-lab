@@ -264,8 +264,8 @@ Side (sagittal) camera view is required for valid hip/knee flexion in Phases 1â€
 | Item | Choice |
 |---|---|
 | OS / SDK | JetPack 6.2.x (Ubuntu 22.04, CUDA 12.6, TensorRT 10.3) â€” exact version recorded in Phase 0 |
-| Python | 3.10 system Python in a venv (`uv`), lock file committed |
-| Inference | `onnxruntime-gpu` (Jetson build) and/or TensorRT engines built on-device; engines cached per JetPack version |
+| Python | 3.14 installed by `uv` in the project environment; JetPack's system Python 3.10 left untouched; lock file committed ([decision 0006](../decisions/0006-use-python-3-14.md)) |
+| Inference | `onnxruntime-gpu` (Jetson build for Python 3.14, to be confirmed in Phase 0) and/or TensorRT engines built on-device; engines cached per JetPack version |
 | Camera SDK | Spinnaker + PySpin ARM64 wheel matching SDK version |
 | Power | 25 W or MAXN SUPER mode; active cooling; mode logged per session |
 | Storage | NVMe SSD mounted at `/data`, ext4, `noatime` |
