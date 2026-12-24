@@ -7,8 +7,8 @@ routine with an instructor's demonstration and see **what changed, and when**.
 **Status: early development.** Start with the [engineering plan](docs/project-plan.md)
 and the [delivery plan](docs/delivery-plan.md), which targets Phase 1 by April
 2027 and Phase 2 by June 2027.
-The replay pipeline runs on recorded clips; the cameras, Jetson and storage are
-being verified.
+The replay pipeline runs on recorded clips, on a laptop and on the Jetson Orin
+Nano with TensorRT; live cameras come next.
 
 ## The first demo: five front kicks
 
@@ -44,6 +44,59 @@ files and a run summary. `kinlab render` writes the clip with the skeleton and
 an angle panel; `kinlab view` takes the same arguments without `--out` and
 opens a window where space plays or pauses, `a` and `d` step one frame and `q`
 quits.
+
+## Run on the Jetson
+
+Status: Verified on replay on the Jetson Orin Nano Super, JetPack 7.2.2,
+2026-12-24 ([#76](https://github.com/WuZhuoran/kinematics-lab/pull/76),
+[#77](https://github.com/WuZhuoran/kinematics-lab/pull/77)). No live camera yet.
+
+On the Jetson the pipeline runs in a Docker image built from NVIDIA's PyTorch
+container, with Python 3.12 and JetPack's TensorRT
+([decision 0008](docs/decisions/0008-jetpack-7-python-3-12-container.md)). The
+[Jetson guide](docs/development/jetson.md#run-kinematics-lab-in-docker) covers
+setup; in short:
+
+```sh
+scripts/jetson/kinlab-docker.sh build
+scripts/jetson/kinlab-docker.sh test
+scripts/jetson/kinlab-docker.sh run kinlab analyze /data/clips/clip.mp4 \
+  --model rtmpose-m-halpe26-4d3e73dd --detector yolox-tiny-humanart-6f3252f9 \
+  --weights-dir /data/models --data-root /data --device cuda:0 --tensorrt
+```
+
+Throughput on a 1800-frame, 540×960 clip at 30 FPS, from decoding to angles,
+with TensorRT engines built on the device:
+
+| Model | MAXN SUPER, clocks locked | 25 W |
+| --- | --- | --- |
+| YOLO11n-pose (COCO-17, no feet) | 53.7 FPS | 33.8 FPS |
+| RTMPose-s with YOLOX-tiny (Halpe-26, with feet) | 44.2 FPS | 35.6 FPS |
+| RTMPose-m with YOLOX-tiny (Halpe-26, with feet) | 39.2 FPS | 31.5 FPS |
+
+These are replay results: live capture, latency and long runs are measured in
+later issues. Peak RAM stayed below 3.2 GB and the junction temperature below
+59 °C.
+
+## From poses to feedback
+
+Status: Proposed. Repetition segmentation
+([#39](https://github.com/WuZhuoran/kinematics-lab/issues/39)) and session
+comparison ([#40](https://github.com/WuZhuoran/kinematics-lab/issues/40)) are
+planned for Phase 1; instructor-approved rules follow in Phase 5.
+
+A recording is judged against a reference, such as the instructor performing
+the same technique with the same camera setup:
+
+1. Segment each repetition into phases, such as chamber, extension and retraction.
+2. Measure each repetition: peak height, timing, posture and joint angles.
+3. Align it with the reference by normalizing time to 0–100 %, or with dynamic
+   time warping as an experimental option.
+4. Compare each measurement with a tolerance the instructor sets, and show the
+   frame and value behind every finding.
+
+Tolerances and rules are checked against instructor ratings before they are
+used for feedback.
 
 ## Roadmap
 
