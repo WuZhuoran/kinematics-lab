@@ -271,9 +271,9 @@ Implementation notes for `angles-v0.1` (`kinematics_lab/geometry/angles.py`):
 
 | Item | Choice |
 |---|---|
-| OS / SDK | JetPack 6.2.x (Ubuntu 22.04, CUDA 12.6, TensorRT 10.3) — exact version recorded in Phase 0 |
-| Python | 3.14 installed by `uv` in the project environment; JetPack's system Python 3.10 left untouched; lock file committed ([decision 0006](../decisions/0006-use-python-3-14.md)) |
-| Inference | `onnxruntime-gpu` (Jetson build for Python 3.14, to be confirmed in Phase 0) and/or TensorRT engines built on-device; engines cached per JetPack version |
+| OS / SDK | JetPack 7.2.2 (L4T R39.2.2, Ubuntu 24.04, CUDA 13.2, TensorRT 11.4.1), recorded in [#10](https://github.com/WuZhuoran/kinematics-lab/issues/10) |
+| Python | 3.12 in a project image built from `nvcr.io/nvidia/pytorch` (PyTorch 2.8 for CUDA 13), with JetPack's TensorRT 11.4 mounted; 3.12 and 3.14 tested in CI; lock file committed ([decision 0008](../decisions/0008-jetpack-7-python-3-12-container.md)) |
+| Inference | PyTorch on CUDA, and TensorRT engines built on the device with JetPack's TensorRT; engines cached per TensorRT version |
 | Camera SDK | Spinnaker + PySpin ARM64 wheel matching SDK version |
 | Power | 25 W or MAXN SUPER mode; active cooling; mode logged per session |
 | Storage | NVMe SSD mounted at `/data`, ext4, `noatime` |

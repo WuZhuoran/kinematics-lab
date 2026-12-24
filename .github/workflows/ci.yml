@@ -16,17 +16,22 @@ concurrency:
 
 jobs:
   check:
-    name: Lint, type-check and test
+    name: Lint, type-check and test (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # 3.12 is the Jetson's Python (JetPack 7, NVIDIA PyTorch container); 3.14 is the newest.
+        python-version: ["3.12", "3.14"]
     steps:
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Install uv and Python 3.14
+      - name: Install uv and Python ${{ matrix.python-version }}
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          python-version: "3.14"
+          python-version: ${{ matrix.python-version }}
           enable-cache: true
 
       - name: Install the locked environment

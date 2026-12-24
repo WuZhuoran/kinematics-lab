@@ -10,13 +10,15 @@ Apply these conventions to all new code.
 
 ## Project setup
 
-- Use Python 3.14 ([decision 0006](../../docs/decisions/0006-use-python-3-14.md)).
+- Support Python 3.12 and newer ([decision 0008](../../docs/decisions/0008-jetpack-7-python-3-12-container.md));
+  develop on 3.14.
   Write current syntax: `X | None`, built-in generics such as `list[int]`, and
-  `type` aliases. Don't add `from __future__ import annotations`; 3.14
-  evaluates annotations lazily.
+  `type` aliases. Python 3.12 evaluates annotations eagerly, so refer to the
+  enclosing class with `typing.Self` and to later names with quotes. Don't add
+  `from __future__ import annotations`.
 - Manage the environment with `uv`, declare dependencies only in
-  `pyproject.toml` with `requires-python = ">=3.14"`, and commit `uv.lock`.
-  Set `target-version = "py314"` for ruff and `python_version = "3.14"` for
+  `pyproject.toml` with `requires-python = ">=3.12"`, and commit `uv.lock`.
+  Set `target-version = "py312"` for ruff and `python_version = "3.12"` for
   mypy.
 - Format with `ruff format`, lint with `ruff check` and type-check with `mypy`.
   Don't argue in review about style the tools settle.

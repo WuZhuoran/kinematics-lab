@@ -11,8 +11,9 @@ revisit the reasoning instead of rediscovering it.
 | [0003](0003-separate-2d-and-calibrated-3d.md) | Keep image-plane and calibrated 3D measurements separate | Accepted |
 | [0004](0004-allow-ultralytics-yolo-pose.md) | Allow Ultralytics YOLO-pose as a candidate model | Accepted |
 | [0005](0005-track-delivery-on-github.md) | Track delivery with milestones, sub-issues and a project board | Accepted |
-| [0006](0006-use-python-3-14.md) | Use Python 3.14 as the main Python version | Accepted |
+| [0006](0006-use-python-3-14.md) | Use Python 3.14 as the main Python version | Superseded by 0008 |
 | [0007](0007-host-monotonic-frame-contract.md) | Define the frame contract around the host monotonic clock | Accepted |
+| [0008](0008-jetpack-7-python-3-12-container.md) | Run on JetPack 7.2 with Python 3.12 in NVIDIA's PyTorch container | Proposed |
 | [0009](0009-changelog-in-pull-requests-and-restacking.md) | Keep dependent pull requests free of merge conflicts | Proposed |
 
 Proposed decisions `ADR-001` … `ADR-008` in the

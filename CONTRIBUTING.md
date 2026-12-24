@@ -73,7 +73,8 @@ hardware.
 ## Set up the development environment
 
 Install [uv](https://docs.astral.sh/uv/), then create the locked environment
-with Python 3.14 and run the same checks as CI:
+with Python 3.14 and run the same checks as CI. CI also runs them on Python
+3.12, the Jetson's version:
 
 ```sh
 uv sync --locked
