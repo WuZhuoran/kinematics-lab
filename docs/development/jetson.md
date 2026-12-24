@@ -20,6 +20,54 @@ installed versions, and the setup script in
 [#18](https://github.com/WuZhuoran/kinematics-lab/issues/18) rebuilds the
 environment.
 
+## Run Kinematics Lab in Docker
+
+Status: Verified on replay on the Jetson Orin Nano Super, JetPack 7.2.2,
+2026-12-23 ([#18](https://github.com/WuZhuoran/kinematics-lab/issues/18)).
+
+The application runs in an image built from NVIDIA's PyTorch container, which
+provides Python 3.12 and CUDA builds of PyTorch and TensorRT
+([decision 0008](../decisions/0008-jetpack-7-python-3-12-container.md)).
+
+**Prerequisites:** JetPack 7.2 with Docker and the NVIDIA container runtime,
+your user in the `docker` group, about 35 GB free for the base image, and
+`nvcr.io/nvidia/pytorch:25.08-py3` pulled.
+
+**Steps:**
+
+1. Build the image from the repository root. Rebuild after dependencies change;
+   code changes don't need a rebuild, because the repository is mounted over
+   the image's editable install.
+
+   ```sh
+   scripts/jetson/kinlab-docker.sh build
+   ```
+
+2. Put clips and model weights under `~/kinlab` (set `KINLAB_DATA` to use
+   another directory). It is mounted at `/data`, outside Git:
+
+   ```text
+   ~/kinlab/clips/     input videos
+   ~/kinlab/models/    weights named in models/*.json
+   ~/kinlab/sessions/  output of kinlab analyze
+   ```
+
+3. Run the tests, then the pipeline on the GPU:
+
+   ```sh
+   scripts/jetson/kinlab-docker.sh test
+   scripts/jetson/kinlab-docker.sh run kinlab analyze /data/clips/clip.mp4 \
+     --model yolo11n-pose-8.4.0 --weights-dir /data/models \
+     --data-root /data --device cuda:0
+   ```
+
+**Expected result:** the tests end with `passed`, and `kinlab analyze` prints
+a model ID ending in `@torch-cuda` and writes Parquet files under
+`~/kinlab/sessions`.
+
+The container runs as your user, so its output stays yours. `tegrastats`
+runs on the host, not in the container.
+
 ## Power and cooling
 
 - Power the developer kit from its supplied adapter, and keep active cooling
