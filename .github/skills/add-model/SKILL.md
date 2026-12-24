@@ -29,9 +29,11 @@ in [models/README.md](../../../models/README.md).
    trained or fine-tuned on participant data list the datasets and consent
    scope.
 
-4. **For TensorRT engines,** build on the Jetson and write a separate manifest
-   that records the JetPack and TensorRT versions, the precision and the
-   source model's checksum.
+4. **For TensorRT engines,** don't add a manifest. On the Jetson, run the model
+   with `--tensorrt`: the backend builds the engine, caches it under the
+   weights directory and writes a build record with the TensorRT version, the
+   GPU, the precision and the source model's checksum (see
+   [models/README.md](../../../models/README.md#tensorrt-engines-on-the-jetson)).
 
 5. **Check that Git ignores the weights and tracks the manifest.**
 

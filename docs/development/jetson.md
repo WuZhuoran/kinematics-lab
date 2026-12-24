@@ -65,6 +65,19 @@ your user in the `docker` group, about 35 GB free for the base image, and
 a model ID ending in `@torch-cuda` and writes Parquet files under
 `~/kinlab/sessions`.
 
+Add `--tensorrt` to run TensorRT engines instead. The first run builds and
+caches them under `~/kinlab/models/engines/`, which takes a few minutes per
+model; later runs load the cache. The model ID then ends in `@tensorrt-cuda`.
+The base image's own TensorRT doesn't support the Orin GPU, so the script
+mounts JetPack's TensorRT 11.4 and its Python 3.12 bindings into the
+container. Check that engines match the reference runtimes with the hardware
+tests:
+
+```sh
+KINLAB_TEST_CLIP=/data/clips/clip.mp4 \
+  scripts/jetson/kinlab-docker.sh run python -m pytest -m hardware
+```
+
 The container runs as your user, so its output stays yours. `tegrastats`
 runs on the host, not in the container.
 

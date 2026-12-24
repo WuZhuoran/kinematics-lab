@@ -4,6 +4,7 @@
 #   scripts/jetson/kinlab-docker.sh build
 #   scripts/jetson/kinlab-docker.sh run [command ...]     # default: bash
 #   scripts/jetson/kinlab-docker.sh test                  # pytest -m "not hardware"
+#   KINLAB_TEST_CLIP=/data/clips/clip.mp4 scripts/jetson/kinlab-docker.sh run python -m pytest -m hardware
 #
 # The repository is mounted over the image's editable install, so code changes
 # apply without a rebuild; rebuild after changing dependencies. KINLAB_DATA
@@ -38,6 +39,7 @@ run() {
     --user "$(id -u):$(id -g)" -e HOME=/tmp/kinlab-home -e YOLO_CONFIG_DIR=/tmp/kinlab-home/ultralytics \
     --ipc=host --ulimit memlock=-1 --ulimit stack=67108864 \
     "${trt[@]}" \
+    -e KINLAB_TEST_CLIP="${KINLAB_TEST_CLIP:-}" \
     -v "$repo:/workspace/kinematics-lab" \
     -v "$data:/data" \
     "$image" "$@"

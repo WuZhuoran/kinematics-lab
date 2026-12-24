@@ -60,7 +60,10 @@ packages = ["kinematics_lab"]
 
 [[tool.mypy.overrides]]
 # Packages without type information. The optional extras are imported lazily.
-module = ["ultralytics", "ultralytics.*", "rtmlib", "rtmlib.*", "pyarrow", "pyarrow.*"]
+module = [
+    "ultralytics", "ultralytics.*", "rtmlib", "rtmlib.*", "pyarrow", "pyarrow.*",
+    "tensorrt", "tensorrt.*", "torch", "torch.*",
+]
 ignore_missing_imports = true
 follow_imports = "skip"
 

@@ -68,8 +68,26 @@ uv run kinlab overlay clip.mp4 --out overlay.mp4 \
   --weights-dir "$KINLAB_MODELS_DIR"
 ```
 
-Engines built with TensorRT depend on the JetPack and TensorRT versions.
-Record those versions and the source model's checksum in the engine manifest.
+## TensorRT engines on the Jetson
+
+Engines depend on the GPU and the TensorRT version, so they are built on the
+Jetson and never committed. With `--tensorrt`, the backends build an engine
+from the registered weights on first use and cache it:
+
+```text
+$KINLAB_MODELS_DIR/engines/trt-<TensorRT version>/<name>-<version>.engine
+$KINLAB_MODELS_DIR/engines/trt-<TensorRT version>/<name>-<version>.json
+```
+
+The JSON build record is the engine's manifest. It holds the source model's
+key and SHA-256, the TensorRT version, the GPU, the precision and the build
+time. An engine whose record doesn't match the current weights or TensorRT
+version is rebuilt. TensorRT 11 builds the ONNX models at the precision they
+were exported in (FP32, with TF32 allowed).
+
+`yolox-m-humanart` doesn't build with TensorRT: its built-in non-maximum
+suppression asks for the top 8400 candidates, and TensorRT allows at most
+3840. Pair RTMPose with `yolox-tiny-humanart` under `--tensorrt`.
 
 Models trained or fine-tuned on participant data must list the datasets and
 consent scope used. See the [data policy](../DATA_POLICY.md).
