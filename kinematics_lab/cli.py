@@ -4,16 +4,25 @@ import argparse
 import itertools
 import json
 import logging
+import os
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
 import cv2
+import numpy as np
 
 from kinematics_lab import __version__
 from kinematics_lab.analysis.offline import AnalyzedFrame, OfflineRunStats, analyze_offline
-from kinematics_lab.capture.base import CameraSettings, iter_frames, opened
+from kinematics_lab.capture.base import (
+    CameraSettings,
+    CaptureError,
+    host_monotonic_ns,
+    iter_frames,
+    opened,
+)
 from kinematics_lab.capture.file_source import VideoFileSource
+from kinematics_lab.capture.nicla_source import SUPPORTED_SIZES, NiclaSource
 from kinematics_lab.geometry.angles import ANGLE_NAMES, CONVENTION_VERSION
 from kinematics_lab.pose.loader import create_estimator
 from kinematics_lab.pose.registry import load_registry
@@ -39,6 +48,28 @@ def build_parser() -> argparse.ArgumentParser:
         "--realtime", action="store_true", help="deliver frames at their original pace"
     )
     replay.set_defaults(handler=run_replay)
+
+    nicla = commands.add_parser(
+        "nicla", help="stream from a Nicla Vision on USB and report frame rate and drops"
+    )
+    nicla.add_argument(
+        "--port",
+        type=Path,
+        default=default_nicla_port(),
+        help="serial port of the Nicla (default: $KINLAB_NICLA_PORT, else the first "
+        "/dev/serial/by-id/usb-Arduino_Nicla_Vision* link, else /dev/ttyACM0)",
+    )
+    nicla.add_argument("--camera-id", default="nicla-01", help="camera name for the frames")
+    nicla.add_argument("--session-id", default="nicla-check", help="session name for the frames")
+    nicla.add_argument(
+        "--size", choices=[f"{w}x{h}" for w, h in SUPPORTED_SIZES], default="640x480"
+    )
+    nicla.add_argument("--quality", type=int, default=50, help="JPEG quality on the Nicla, 1-100")
+    nicla.add_argument(
+        "--seconds", type=float, default=10.0, help="how long to stream; Ctrl+C stops early"
+    )
+    nicla.add_argument("--snapshot", type=Path, help="save the last frame to this image file")
+    nicla.set_defaults(handler=run_nicla)
 
     overlay = commands.add_parser("overlay", help="draw estimated skeletons on a video file")
     overlay.add_argument("video", type=Path, help="video file to read")
@@ -75,6 +106,19 @@ def build_parser() -> argparse.ArgumentParser:
             command.add_argument("--out", type=Path, required=True, help="MP4 file to write")
         command.set_defaults(handler=handler)
     return parser
+
+
+def default_nicla_port() -> Path:
+    """The Nicla's serial port: `KINLAB_NICLA_PORT`, its by-id link, or `/dev/ttyACM0`.
+
+    The `ttyACM` number can change when the board resets, so the by-id link is
+    preferred. Inside the Docker image that link doesn't exist, and
+    `scripts/jetson/kinlab-docker.sh` sets `KINLAB_NICLA_PORT` instead.
+    """
+    if configured := os.environ.get("KINLAB_NICLA_PORT"):
+        return Path(configured)
+    links = sorted(Path("/dev/serial/by-id").glob("usb-Arduino_Nicla_Vision*"))
+    return links[0] if links else Path("/dev/ttyACM0")
 
 
 def add_model_arguments(parser: argparse.ArgumentParser) -> None:
@@ -115,6 +159,53 @@ def run_replay(args: argparse.Namespace) -> int:
     if first is not None and last is not None:
         duration_s = (last.timestamp_ns - first.timestamp_ns) / 1e9
         print(f"frame_id {first.frame_id}..{last.frame_id}, duration {duration_s:.3f} s")
+    return 0
+
+
+def run_nicla(args: argparse.Namespace) -> int:
+    """Stream from a Nicla Vision and print its frame rate, intervals and drops."""
+    width, height = (int(value) for value in args.size.split("x"))
+    source = NiclaSource(
+        args.port, camera_id=args.camera_id, session_id=args.session_id, jpeg_quality=args.quality
+    )
+    timestamps: list[int] = []
+    last = None
+    with opened(source, CameraSettings(width=width, height=height)) as info:
+        print(
+            f"{info.model} on {args.port}: {info.width}x{info.height}, "
+            f"OpenMV {info.applied_settings['firmware']}, "
+            f"{info.frame_rate:.1f} fps on the board"
+        )
+        end_ns = host_monotonic_ns() + round(args.seconds * 1e9)
+        try:
+            while host_monotonic_ns() < end_ns:
+                packet = source.read(timeout_s=1.0)
+                if packet is not None:
+                    timestamps.append(packet.timestamp_ns)
+                    last = packet
+        except KeyboardInterrupt:
+            print("stopped")
+        stats = source.stats()
+    if len(timestamps) >= 2:
+        intervals_ms = np.diff(timestamps) / 1e6
+        duration_s = (timestamps[-1] - timestamps[0]) / 1e9
+        p50, p95 = np.percentile(intervals_ms, [50, 95])
+        fps = (stats.frames - 1) / duration_s
+        print(f"frames: {stats.frames} in {duration_s:.1f} s, {fps:.1f} fps")
+        print(
+            f"frame interval: p50 {p50:.1f} ms, p95 {p95:.1f} ms, max {intervals_ms.max():.1f} ms"
+        )
+    else:
+        print(f"frames: {stats.frames}")
+    print(
+        f"dropped: {stats.dropped_frames}, undecodable: {stats.incomplete_frames}, "
+        f"reconnects: {stats.reconnects}"
+    )
+    if args.snapshot is not None and last is not None:
+        args.snapshot.parent.mkdir(parents=True, exist_ok=True)
+        if not cv2.imwrite(str(args.snapshot), last.image):
+            raise CaptureError(f"could not write {args.snapshot}")
+        print(f"wrote frame {last.frame_id} to {args.snapshot}")
     return 0
 
 

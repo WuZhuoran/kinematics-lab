@@ -80,7 +80,9 @@ KINLAB_TEST_CLIP=/data/clips/clip.mp4 \
 ```
 
 The container runs as your user, so its output stays yours. `tegrastats`
-runs on the host, not in the container.
+runs on the host, not in the container. If an Arduino Nicla Vision is plugged
+in, the script also passes its USB serial port into the container; the
+[Nicla Vision guide](nicla-vision.md) explains how to stream from it.
 
 ## Power and cooling
 

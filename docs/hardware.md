@@ -13,7 +13,7 @@ Status values: **Not verified**, **Verified** (link the issue) or
 | --- | --- | --- | --- | --- |
 | NVIDIA Jetson Orin Nano | AI inference and main application | Jetson Orin Nano Super Developer Kit, 8 GB (7.4 GiB usable), 6 CPU cores; fan fitted | Verified | [#10](https://github.com/WuZhuoran/kinematics-lab/issues/10) |
 | 500 GB SSD | Recordings, datasets and models | SanDisk Optimus 5100 500 GB NVMe, root file system (ext4) | Verified | [#10](https://github.com/WuZhuoran/kinematics-lab/issues/10) |
-| Arduino Nicla Vision | First single-camera experiments | To record | Not verified | |
+| Arduino Nicla Vision | First single-camera experiments | Nicla Vision ABX00051, GC2145 sensor (ID `0x21`); USB ID `2341:045f`; streams over USB ([guide](development/nicla-vision.md)) | Not verified | [#26](https://github.com/WuZhuoran/kinematics-lab/issues/26) (USB bring-up) |
 | Teledyne FLIR camera A | Front view | To record | Not verified | |
 | Teledyne FLIR camera B | Side view | To record | Not verified | |
 | Edmund 50 mm lenses | Close-up and field-of-view tests | To record | Not verified | |
@@ -33,7 +33,7 @@ Status values: **Not verified**, **Verified** (link the issue) or
 | Docker and NVIDIA container runtime | Docker 29.10.2, nvidia-container-toolkit 1.19.1, default runtime `nvidia` | Jetson Orin Nano Super | [#10](https://github.com/WuZhuoran/kinematics-lab/issues/10) |
 | PyTorch container | `nvcr.io/nvidia/pytorch:25.08-py3`: Python 3.12.3, PyTorch 2.8.0 (CUDA 13.0), NumPy 1.26.4; its TensorRT 10.13 can't build for SM 8.7, so JetPack's is mounted | Jetson Orin Nano Super, GPU available | [#10](https://github.com/WuZhuoran/kinematics-lab/issues/10) |
 | FLIR Spinnaker SDK | To record | | |
-| OpenMV IDE and Nicla firmware | To record | | |
+| OpenMV IDE and Nicla firmware | Firmware OpenMV 4.3.3 (MicroPython v1.18-omv-r13, board `NICLAV-STM32H747`); OpenMV IDE not used | Jetson Orin Nano Super over USB | [#26](https://github.com/WuZhuoran/kinematics-lab/issues/26) |
 
 ## Camera measurements
 
