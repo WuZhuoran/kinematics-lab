@@ -6,11 +6,13 @@
 # A dependent pull request's branch carries the commits of the one it builds on.
 # After that one is squash-merged, the base branch has the same change under a
 # new commit, so every file both pull requests touched shows a conflict. This
-# script finds each open pull request whose branch contains the merged pull
-# request's head commit, rebases it onto the base branch without those commits
-# (git rebase --onto, with --update-refs so a whole stack moves together),
-# pushes it with --force-with-lease and, if DISPATCH_CI=true, starts CI on it.
-# If a rebase or push fails, it comments on the pull request instead.
+# script finds each open pull request whose branch forks from the merged pull
+# request's history after the base branch, rebases it onto the base branch
+# without the merged commits (git rebase --onto the fork point, with
+# --update-refs so a whole stack moves together), pushes the stack atomically
+# with --force-with-lease and, if START_CI=true, gets CI running on it. If a rebase
+# or push fails, it pushes nothing for that stack and comments on its pull
+# requests instead.
 #
 # Needs git 2.38 or newer, gh, and GH_TOKEN allowed to push, comment and run workflows.
 set -euo pipefail
@@ -26,17 +28,22 @@ if [[ $state != MERGED ]]; then
   exit 0
 fi
 
-git fetch --quiet --prune origin "+refs/heads/*:refs/remotes/origin/*"
+git fetch --quiet --prune origin "+refs/heads/*:refs/remotes/origin/*" \
+  "+refs/pull/$merged/head:refs/restack/merged"
 
-# Open same-repository pull requests into the same base whose branch contains the merged head.
-declare -A pr_of old_sha
+# Open same-repository pull requests into the same base that build on the merged one.
+# Their fork point with the merged head isn't on the base branch. Comparing fork
+# points instead of looking for the merged head itself still finds them when the
+# merged branch got more commits after they branched off, such as a merge from main.
+declare -A pr_of old_sha fork_of
 dependents=()
 while read -r number branch; do
-  if git merge-base --is-ancestor "$merged_head" "origin/$branch" 2>/dev/null; then
-    dependents+=("$branch")
-    pr_of[$branch]=$number
-    old_sha[$branch]=$(git rev-parse "origin/$branch")
-  fi
+  fork=$(git merge-base "$merged_head" "origin/$branch") || continue
+  git merge-base --is-ancestor "$fork" "origin/$base" && continue
+  dependents+=("$branch")
+  pr_of[$branch]=$number
+  old_sha[$branch]=$(git rev-parse "origin/$branch")
+  fork_of[$branch]=$fork
 done < <(gh pr list --state open --base "$base" --limit 200 \
   --json number,headRefName,isCrossRepository \
   --jq '.[] | select(.isCrossRepository | not) | "\(.number) \(.headRefName)"')
@@ -46,19 +53,49 @@ if [[ ${#dependents[@]} -eq 0 ]]; then
   exit 0
 fi
 
-fail() {  # fail <branch> <reason>
-  local branch=$1 reason=$2
-  echo "#${pr_of[$branch]} ($branch): $reason"
-  $dry_run && return
-  gh pr comment "${pr_of[$branch]}" --body "Automatic restack after #$merged was merged didn't finish: $reason.
+fail() {  # fail <tip> <reason> <branch>...
+  local tip=$1 reason=$2 branch
+  shift 2
+  for branch in "$@"; do
+    echo "#${pr_of[$branch]} ($branch): $reason"
+    $dry_run && continue
+    gh pr comment "${pr_of[$branch]}" --body "Automatic restack after #$merged was merged didn't finish: $reason.
 
-Rebase this branch by hand, keeping only its own commits:
+Run it again from **Actions › Restack › Run workflow** with pull request $merged, or rebase by hand, keeping only this stack's own commits:
 
 \`\`\`sh
-git fetch origin
-git rebase --onto origin/$base $merged_head $branch --update-refs
-git push --force-with-lease origin $branch
+git fetch origin pull/$merged/head
+git switch $tip && git reset --hard origin/$tip
+git rebase --onto origin/$base \"\$(git merge-base FETCH_HEAD $tip)\" $tip --update-refs
+git push --atomic --force-with-lease origin $*
 \`\`\`"
+  done
+}
+
+# Pushes made with the default token start the pull request's CI only after a
+# maintainer approves the run, so approve it; it reports on the pull request,
+# unlike a dispatched run. If no run appears, dispatch one so CI still runs.
+start_ci() {  # start_ci <branch>
+  local branch=$1 sha runs run conclusion
+  sha=$(git rev-parse "$branch")
+  for _ in 1 2 3 4 5 6; do
+    runs=$(gh run list --branch "$branch" --commit "$sha" --event pull_request \
+      --json databaseId,conclusion --jq '.[] | "\(.databaseId) \(.conclusion)"')
+    [[ -n $runs ]] && break
+    sleep 5
+  done
+  if [[ -z $runs ]]; then
+    echo "#${pr_of[$branch]} ($branch): no pull request CI run appeared; dispatching ci.yml"
+    gh workflow run ci.yml --ref "$branch"
+    return
+  fi
+  while read -r run conclusion; do
+    if [[ $conclusion == action_required ]]; then
+      echo "#${pr_of[$branch]} ($branch): approving CI run $run"
+      gh api --method POST "repos/{owner}/{repo}/actions/runs/$run/approve" >/dev/null ||
+        echo "#${pr_of[$branch]} ($branch): couldn't approve CI run $run; approve it on the pull request"
+    fi
+  done <<<"$runs"
 }
 
 git switch --quiet --detach "origin/$base"  # so any dependent branch can be reset
@@ -82,22 +119,34 @@ for tip in "${dependents[@]}"; do
   done
   echo "Rebasing ${stack[*]} onto origin/$base without the commits of #$merged"
   git switch --quiet "$tip"
-  if ! git rebase --quiet --onto "origin/$base" "$merged_head" "$tip" --update-refs; then
+  if ! git rebase --quiet --onto "origin/$base" "${fork_of[$tip]}" "$tip" --update-refs; then
     git rebase --abort
-    for branch in "${stack[@]}"; do
-      fail "$branch" "rebasing onto \`$base\` hit a conflict"
-    done
+    fail "$tip" "rebasing onto \`$base\` hit a conflict" "${stack[@]}"
     continue
   fi
+  leases=()
   for branch in "${stack[@]}"; do
     echo "#${pr_of[$branch]} ($branch): ${old_sha[$branch]:0:7} -> $(git rev-parse --short "$branch")"
-    $dry_run && continue
-    if ! git push --quiet --force-with-lease="$branch:${old_sha[$branch]}" origin "$branch"; then
-      fail "$branch" "pushing the rebased branch was rejected (the default token can't push commits that change workflow files; set the RESTACK_TOKEN secret)"
-      continue
-    fi
-    if [[ ${DISPATCH_CI:-false} == true ]]; then
-      gh workflow run ci.yml --ref "$branch"
-    fi
+    leases+=("--force-with-lease=$branch:${old_sha[$branch]}")
   done
+  $dry_run && continue
+
+  # One atomic push, so a refused branch can't leave the others built on a commit that was never pushed.
+  if ! output=$(git push --atomic "${leases[@]}" origin "${stack[@]}" 2>&1); then
+    echo "$output"
+    if grep -q 'stale info' <<<"$output"; then
+      reason="a branch of this stack changed on GitHub while the restack ran, for example through **Update branch**, so none was pushed"
+    elif grep -qi 'workflow' <<<"$output"; then
+      reason="GitHub refused to let the default token change a workflow file, so no branch was pushed; a \`RESTACK_TOKEN\` secret with contents and workflows write can"
+    else
+      reason="the push was rejected, so no branch of this stack was pushed"
+    fi
+    fail "$tip" "$reason" "${stack[@]}"
+    continue
+  fi
+  if [[ ${START_CI:-false} == true ]]; then
+    for branch in "${stack[@]}"; do
+      start_ci "$branch"
+    done
+  fi
 done
