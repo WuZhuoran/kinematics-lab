@@ -79,7 +79,8 @@ def fake_model(monkeypatch, tmp_path):
 
 
 def analyze(session):
-    return cli.main(["analyze", str(session), "--model", "fake", "--weights-dir", "unused"])
+    key = FakePoseEstimator().manifest.key
+    return cli.main(["analyze", str(session), "--model", key, "--weights-dir", "unused"])
 
 
 def test_analysing_a_session_stores_poses_by_original_frame_id_and_the_run(tmp_path, fake_model):

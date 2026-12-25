@@ -201,6 +201,12 @@ class SessionManifest:
             raise ManifestError(f"{path}: invalid session manifest: {error!r}") from error
 
 
+def add_run(path: Path, run: RunRecord) -> None:
+    """Add an analysis run to the manifest at `path`."""
+    manifest = SessionManifest.load(path)
+    replace(manifest, runs=(*manifest.runs, run)).save(path)
+
+
 def new_session_id(movement: Movement, created: datetime) -> str:
     """Name a session after its UTC start time and movement, without personal details.
 

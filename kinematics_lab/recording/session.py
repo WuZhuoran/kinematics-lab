@@ -19,6 +19,8 @@ from kinematics_lab.capture.base import (
     host_monotonic_ns,
     opened,
 )
+from kinematics_lab.monitoring.health import HealthLog, HealthSampler
+from kinematics_lab.monitoring.session_log import session_log
 from kinematics_lab.recording.disk_space import check_free_space, required_bytes
 from kinematics_lab.recording.manifest import (
     CameraRecord,
@@ -117,24 +119,29 @@ def record_session(
             cameras=(CameraRecord.from_info(info),),
         )
         manifest.save(manifest_path)
-        with Recorder(
-            session_layout.raw_dir(directory, info.camera_id),
-            plan.session_id,
-            info.camera_id,
-            frame_bytes,
-            buffer_bytes=buffer_bytes,
-        ) as recorder:
+        logs = session_layout.logs_dir(directory)
+        with (
+            session_log(logs / "app.jsonl"),
+            HealthLog(logs / "health.jsonl", HealthSampler(plan.data_root)),
+            Recorder(
+                session_layout.raw_dir(directory, info.camera_id),
+                plan.session_id,
+                info.camera_id,
+                frame_bytes,
+                buffer_bytes=buffer_bytes,
+            ) as recorder,
+        ):
             reason, failed = _capture(source, recorder, plan, on_frame, stop, clock)
             result = recorder.close()
-        manifest = _finish(manifest, info, source, result, reason, failed)
-        manifest.save(manifest_path)
-    logger.info(
-        "session_id=%s %s after %d frames: %s",
-        plan.session_id,
-        manifest.status,
-        result.frames,
-        manifest.stop_reason,
-    )
+            manifest = _finish(manifest, info, source, result, reason, failed)
+            manifest.save(manifest_path)
+            logger.info(
+                "session_id=%s %s after %d frames: %s",
+                plan.session_id,
+                manifest.status,
+                result.frames,
+                manifest.stop_reason,
+            )
     return RecordedSession(directory, manifest, result)
 
 

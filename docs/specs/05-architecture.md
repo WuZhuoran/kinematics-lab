@@ -64,7 +64,7 @@ kinematics_lab/
   analysis/       repetitions.py, comparison.py, dtw.py (experimental)
   storage/        schemas.py, pose_store.py, session_layout.py, consent.py, retention.py
   viewer/         player.py (OpenCV/Qt), overlay.py
-  monitoring/     health.py, metrics.py
+  monitoring/     health.py, performance.py, session_log.py
   config/         defaults.yaml, camera_profiles/*.yaml
   cli.py          kinlab record | replay | analyze | view | compare | benchmark | health | retention
 tests/            unit/, integration/, hardware/ (marked), data/ (small synthetic fixtures)
@@ -257,10 +257,11 @@ scores and hints.
     derived/<camera_id>/video.mp4     (post-session transcode, for viewing)
     derived/<camera_id>/pose2d__<model_id>.parquet
     derived/<camera_id>/angles__<model_id>.parquet
+                                      (live results end in __live; they lack the skipped frames)
     derived/results__<run_id>.json    (repetitions, summaries)
     derived/comparison__<run_id>.json (reference comparison; Phase 4, proposed)
     annotations/                      (instructor labels; never overwritten by software)
-    logs/app.jsonl, logs/health.jsonl
+    logs/app.jsonl, logs/health.jsonl, logs/performance.json
 ```
 
 ### 6.1 `manifest.json` (example)

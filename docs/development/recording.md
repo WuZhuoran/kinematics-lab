@@ -35,6 +35,14 @@ timestamps, so poses and angles can always be traced back to the original image.
      --seconds 60
    ```
 
+   To estimate poses at the same time, add a model. Live inference may skip
+   frames to stay current; the recording never does:
+
+   ```sh
+     --model rtmpose-m-halpe26-4d3e73dd --detector yolox-tiny-humanart-6f3252f9 \
+     --weights-dir /data/models --device cuda:0 --tensorrt
+   ```
+
 2. Check the recording. This reads every frame and prints the frame IDs and the
    drops; add `--realtime` for the original pace:
 
@@ -71,7 +79,17 @@ follows the [storage layout](../specs/05-architecture.md#6-storage-layout-and-sc
   raw/nicla-01/chunk-000000.raw    original pixels
   raw/nicla-01/frames.parquet      identity and timestamps of each frame
   derived/nicla-01/video.mp4       copy for viewing
+  derived/nicla-01/*__live.parquet poses and angles of live inference, if used
+  logs/performance.json            frame rates, latency, drops and skipped frames
+  logs/health.jsonl                load, temperatures, throttling and disk, once per second
+  logs/app.jsonl                   application log
 ```
+
+`performance.json` reports capture and inference separately. Latency runs from
+the arrival of a frame to its finished pose and angles. It is null when
+recording from a video, because the video's timestamps come from another clock.
+In `health.jsonl`, `power_mode` is the `nvpmodel` number (2 is MAXN SUPER on the
+Orin Nano Super), and `throttled` names the kernel's cooling measures in effect.
 
 The MP4 plays at the mean frame rate. Measure on the raw frames, not on the MP4.
 

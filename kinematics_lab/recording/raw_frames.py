@@ -156,6 +156,11 @@ class RawFrameReader:
     def __len__(self) -> int:
         return len(self._rows)
 
+    @property
+    def timestamps_ns(self) -> list[int]:
+        """Capture time of every frame."""
+        return [row["timestamp_ns"] for row in self._rows]
+
     def read(self, index: int) -> FramePacket:
         """Return the frame at position `index` with its original identity.
 
