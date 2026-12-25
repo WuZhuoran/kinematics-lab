@@ -96,8 +96,8 @@ Two proposed features turn that comparison into something a student can use:
 Both work with one camera, so they can start after Phase 1 without waiting for
 calibrated 3D. Until then they compare image-plane angles, and both videos need
 the same camera view. The score measures similarity to one reference; it is not
-an instructor's grade. Its formula is an open decision
-([#96](https://github.com/WuZhuoran/kinematics-lab/issues/96)).
+an instructor's grade. It is a weighted mean of the metric scores
+([decision 0010](decisions/0010-weighted-movement-accuracy-score.md)).
 
 **Acceptance for both features:** a clip compared with itself scores 100 %, and
 larger synthetic errors never raise the score. Every score and hint leads back to
