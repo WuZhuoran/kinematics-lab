@@ -1,4 +1,5 @@
 import importlib.util
+import subprocess
 import sys
 from pathlib import Path
 
@@ -56,8 +57,8 @@ def test_unusable_sections_are_reported(body):
 
 
 def test_entries_are_grouped_by_category_and_linked_to_their_pull_request():
-    viewer = PullRequest(73, "https://github.com/o/r/pull/73", "")
-    docker = PullRequest(76, "https://github.com/o/r/pull/76", "")
+    viewer = PullRequest(73, "https://github.com/o/r/pull/73", "", "a" * 40)
+    docker = PullRequest(76, "https://github.com/o/r/pull/76", "", "b" * 40)
     pulls = [
         (viewer, [Entry("Fixed", "Keep curves inside the plot."), Entry("Added", "Viewer.")]),
         (docker, [Entry("Added", "Docker image for the Jetson.")]),
@@ -72,3 +73,26 @@ def test_entries_are_grouped_by_category_and_linked_to_their_pull_request():
         "### Fixed\n\n"
         "- Keep curves inside the plot. ([#73](https://github.com/o/r/pull/73))"
     )
+
+
+def test_the_pull_request_merged_at_the_since_commit_is_not_collected_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def commit(message: str) -> str:
+        identity = ["-c", "user.name=t", "-c", "user.email=t@t"]
+        subprocess.run(
+            ["git", *identity, "commit", "-q", "--allow-empty", "-m", message],
+            check=True,
+        )
+        return subprocess.run(
+            ["git", "rev-parse", "HEAD"], capture_output=True, check=True, encoding="utf-8"
+        ).stdout.strip()
+
+    monkeypatch.chdir(tmp_path)
+    subprocess.run(["git", "init", "-q"], check=True)
+    released = PullRequest(72, "https://github.com/o/r/pull/72", "", commit("#72"))
+    later = PullRequest(73, "https://github.com/o/r/pull/73", "", commit("#73"))
+
+    pulls = collect_changelog.not_contained_in([released, later], released.merge_commit)
+
+    assert pulls == [later]
