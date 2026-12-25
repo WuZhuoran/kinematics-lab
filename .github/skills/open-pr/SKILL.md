@@ -22,8 +22,10 @@ description: Prepare, check and open a pull request for Kinematics Lab that foll
      you didn't run it.
 
 3. **Update the records.**
-   - Add an entry under `Unreleased` in [CHANGELOG.md](../../../CHANGELOG.md)
-     if users or contributors would notice the change.
+   - Fill in the Changelog section of the pull request description: one
+     `- <Category>: <text>` bullet per change users or contributors would
+     notice, or `None`. Don't edit `CHANGELOG.md` directly; shared edits make
+     pull requests conflict.
    - Add a [decision record](../../../docs/decisions/README.md) with the
      `write-adr` skill for architectural, contract, tooling or licensing
      decisions.

@@ -4,6 +4,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Started by the restack workflow after it rebases a pull request branch.
+  workflow_dispatch:
 
 permissions:
   contents: read

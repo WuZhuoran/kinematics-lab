@@ -19,6 +19,7 @@ through issues, and keep the set small and readable.
 | `dependency-review.yml` | Pull requests | Fails on new vulnerable dependencies or incompatible licenses |
 | `release.yml` | `v*` tags | Builds the package, creates the release from the changelog and attaches an SBOM |
 | `hardware.yml` | `workflow_dispatch` only | Hardware tests on a self-hosted Jetson runner; see the [Jetson development guide](../../docs/development/jetson.md#hardware-ci) |
+| `restack.yml` | Pull request merged; `workflow_dispatch` | Rebases open pull requests built on the merged one onto `main` with `scripts/restack.sh`, then starts `ci.yml` on them; comments if a rebase or push fails ([decision 0009](../../docs/decisions/0009-changelog-in-pull-requests-and-restacking.md)) |
 
 Make `ci.yml` a required check in the `main` ruleset.
 

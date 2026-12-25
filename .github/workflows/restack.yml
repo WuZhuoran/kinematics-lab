@@ -1,0 +1,62 @@
+name: Restack
+
+# When a pull request is squash-merged, rebase the open pull requests that build
+# on it onto the base branch, so they don't show conflicts for changes that are
+# already merged. See scripts/restack.sh and docs/decisions/0009.
+
+on:
+  pull_request:
+    types: [closed]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Number of the merged pull request
+        required: true
+      dry-run:
+        description: Print the plan without pushing or commenting
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: restack
+  cancel-in-progress: false
+
+jobs:
+  restack:
+    name: Rebase pull requests built on the merged one
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.merged &&
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      - name: Check out the base branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.ref || github.event.repository.default_branch }}
+          fetch-depth: 0
+          # The default token can't push commits that change workflow files; a
+          # RESTACK_TOKEN secret with contents and workflows write can.
+          token: ${{ secrets.RESTACK_TOKEN || github.token }}
+
+      - name: Set the committer for rebased commits
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Rebase dependent pull requests
+        env:
+          GH_TOKEN: ${{ secrets.RESTACK_TOKEN || github.token }}
+          # Pushes made with the default token don't start CI, so start it explicitly.
+          DISPATCH_CI: ${{ secrets.RESTACK_TOKEN == '' }}
+          MERGED_PR: ${{ github.event.pull_request.number || inputs.pr }}
+          DRY_RUN: ${{ inputs.dry-run && '--dry-run' || '' }}
+        run: bash scripts/restack.sh "$MERGED_PR" ${DRY_RUN:+"$DRY_RUN"}

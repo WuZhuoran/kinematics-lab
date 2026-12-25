@@ -39,9 +39,16 @@ participant data or model weights to a release.
 
 1. Close or move the remaining issues in the release milestone.
 2. On a `release/vX.Y.Z` branch:
-   - Move the `Unreleased` entries in [CHANGELOG.md](CHANGELOG.md) under a new
-     `vX.Y.Z` heading with the release date, add a compare link and leave an
-     empty `Unreleased` section.
+   - Collect the changelog with
+     `python scripts/collect_changelog.py`, which prints the Changelog
+     sections of the pull requests merged since the last tag, grouped by
+     category, and lists any pull request without one on stderr. Write the
+     missing entries by hand. For the first release, pass
+     `--since fddcd87`: entries from earlier pull requests are already under
+     `Unreleased`.
+   - Move the `Unreleased` entries in [CHANGELOG.md](CHANGELOG.md) and the
+     collected ones under a new `vX.Y.Z` heading with the release date, add a
+     compare link and leave an empty `Unreleased` section.
    - Update `version` and `date-released` in [CITATION.cff](CITATION.cff).
    - Update the [hardware inventory](docs/hardware.md) with what this release
      was tested on, including a row under

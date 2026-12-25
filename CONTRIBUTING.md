@@ -51,9 +51,13 @@ described in the [security policy](SECURITY.md).
 5. **Merge.** Pull requests are squash-merged into `main` after review, and the
    branch is deleted. The pull request title becomes the commit subject.
 
-Avoid stacked pull requests. If one change truly depends on another, open the
-second pull request only after the first is merged, or rebase it onto `main`
-and retarget it to `main` before merging.
+Avoid stacked pull requests. If one change truly depends on another, base both
+on `main` and say in the second one's description that it depends on the
+first; its branch then carries the first one's commits. When the first is
+squash-merged, the [restack workflow](.github/workflows/restack.yml) rebases
+every open pull request built on it onto `main` without those commits, and
+reruns CI. If that rebase hits a real conflict, the workflow comments on the
+pull request with the command to run by hand.
 
 ## Development guidance
 
@@ -86,8 +90,10 @@ camera and are skipped in CI.
 
 - Run `git diff --check` and check that Markdown links and heading anchors
   resolve. CI runs ruff, mypy and pytest on every pull request.
-- Add an entry under `Unreleased` in [CHANGELOG.md](CHANGELOG.md) for changes
-  users or contributors would notice.
+- For changes users or contributors would notice, fill in the Changelog
+  section of the pull request description. Don't edit
+  [CHANGELOG.md](CHANGELOG.md); it is assembled from those sections at release
+  time, so pull requests don't conflict on it.
 - Record architectural or workflow decisions in
   [docs/decisions](docs/decisions/README.md).
 - If you edit [CITATION.cff](CITATION.cff), validate it with
