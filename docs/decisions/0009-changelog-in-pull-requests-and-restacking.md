@@ -28,12 +28,15 @@ the README and specifications. Each one had to be rebased by hand
   pull request without a usable section. The release pull request writes the
   result into `CHANGELOG.md`, which stays the only changelog file.
 - **Automatic restacking.** When a pull request is merged, the `restack.yml`
-  workflow runs `scripts/restack.sh`. It finds open pull requests whose branch
-  contains the merged pull request's head commit and rebases them onto `main`
-  without those commits. It uses `--update-refs`, so a whole stack moves at
-  once, then pushes with `--force-with-lease` and starts CI on the rebased
-  branches. If a rebase meets a real conflict, or a push is refused, it
-  comments on the pull request with the command to run by hand.
+  workflow runs `scripts/restack.sh`. It finds open pull requests whose fork
+  point with the merged pull request's head isn't on `main`, so they carry
+  some of its commits, and rebases them onto `main` from that fork point. It
+  uses `--update-refs`, so a whole stack moves at once, then pushes the stack
+  with one atomic `--force-with-lease` push and gets CI running on the
+  rebased branches. If a rebase meets a real conflict, or the push is
+  refused, it pushes nothing for that stack and comments on its pull requests
+  with the cause and the command to run by hand
+  ([#83](https://github.com/WuZhuoran/kinematics-lab/issues/83)).
 - Dependent pull requests are still based on `main`, and state their
   dependency in the description.
 
@@ -46,10 +49,15 @@ the README and specifications. Each one had to be rebased by hand
   comment on the pull request.
 - The workflow rewrites pull request branches. Anyone with a local copy of
   such a branch must reset it to the remote after a restack.
-- The default workflow token can't push commits that change workflow files,
-  and its pushes don't start CI by themselves. The workflow starts CI
-  explicitly, and a `RESTACK_TOKEN` secret with contents and workflows write
-  permission removes the push limit.
+- The pull request CI runs that the default workflow token's pushes start
+  wait for a maintainer's approval, so the workflow approves them, and
+  dispatches `ci.yml` if none appears. GitHub refuses that token's pushes
+  that change a workflow file; a `RESTACK_TOKEN` secret with contents and
+  workflows write permission lifts that limit, and its pushes start CI
+  without approval.
+- Updating a pull request branch on GitHub while a restack runs, for example
+  with **Update branch**, makes the restack stop for that stack. Let the
+  restack update dependent pull requests instead.
 - Changelog entries are reviewed in the pull request description, not in the
   diff, and can still be corrected after merging. Collecting them needs the
   GitHub API; the entries are not in Git until the release pull request

@@ -56,8 +56,10 @@ on `main` and say in the second one's description that it depends on the
 first; its branch then carries the first one's commits. When the first is
 squash-merged, the [restack workflow](.github/workflows/restack.yml) rebases
 every open pull request built on it onto `main` without those commits, and
-reruns CI. If that rebase hits a real conflict, the workflow comments on the
-pull request with the command to run by hand.
+gets CI running on them. Don't use **Update branch** on a pull request that
+others build on; a merge from `main` there gets in the way of the restack. If
+a rebase hits a real conflict, the workflow comments on the pull request with
+the command to run by hand.
 
 ## Development guidance
 

@@ -43,8 +43,8 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.base.ref || github.event.repository.default_branch }}
           fetch-depth: 0
-          # The default token can't push commits that change workflow files; a
-          # RESTACK_TOKEN secret with contents and workflows write can.
+          # GitHub refuses the default token's pushes that change workflow
+          # files; a RESTACK_TOKEN secret with contents and workflows write can.
           token: ${{ secrets.RESTACK_TOKEN || github.token }}
 
       - name: Set the committer for rebased commits
@@ -55,8 +55,9 @@ jobs:
       - name: Rebase dependent pull requests
         env:
           GH_TOKEN: ${{ secrets.RESTACK_TOKEN || github.token }}
-          # Pushes made with the default token don't start CI, so start it explicitly.
-          DISPATCH_CI: ${{ secrets.RESTACK_TOKEN == '' }}
+          # Pull request CI runs started by the default token's pushes wait for
+          # approval; restack.sh approves them. A RESTACK_TOKEN's pushes don't wait.
+          START_CI: ${{ secrets.RESTACK_TOKEN == '' }}
           MERGED_PR: ${{ github.event.pull_request.number || inputs.pr }}
           DRY_RUN: ${{ inputs.dry-run && '--dry-run' || '' }}
         run: bash scripts/restack.sh "$MERGED_PR" ${DRY_RUN:+"$DRY_RUN"}
