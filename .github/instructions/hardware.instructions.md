@@ -40,8 +40,9 @@ code behind them.
 ## Jetson packages
 
 - Run the application on the Jetson inside the project image built from
-  NVIDIA's PyTorch container, which provides Python 3.12 and CUDA builds of
-  PyTorch and TensorRT ([decision 0008](../../docs/decisions/0008-jetpack-7-python-3-12-container.md)).
+  NVIDIA's PyTorch container, which provides Python 3.12 and a CUDA build of
+  PyTorch, with JetPack's TensorRT mounted from the host
+  ([decision 0008](../../docs/decisions/0008-jetpack-7-python-3-12-container.md)).
   Leave the JetPack system Python untouched.
 - Don't install GPU packages such as `torch` or `onnxruntime-gpu` from PyPI on
   the Jetson; the PyPI `aarch64` GPU wheels target server ARM. Keep the
@@ -49,9 +50,9 @@ code behind them.
   ([#18](https://github.com/WuZhuoran/kinematics-lab/issues/18)).
 - The `PySpin` wheel must match the installed Spinnaker SDK version and
   Python 3.12.
-- Build TensorRT engines on the device and cache them per JetPack and TensorRT
-  version. Never commit them; record the versions in the engine manifest
-  (see [models](../../models/README.md)).
+- Build TensorRT engines on the device with `kinematics_lab.pose.tensorrt`,
+  which caches them per TensorRT version with a build record. Never commit
+  them (see [models](../../models/README.md#tensorrt-engines-on-the-jetson)).
 
 ## Tests that need a device
 

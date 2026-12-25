@@ -89,6 +89,11 @@ def add_model_arguments(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument("--device", default="cpu", help="inference device, e.g. cpu or cuda")
     parser.add_argument(
+        "--tensorrt",
+        action="store_true",
+        help="build (once) and run TensorRT engines on the GPU; needs --device cuda:0",
+    )
+    parser.add_argument(
         "--min-score", type=float, default=0.3, help="minimum keypoint confidence to use"
     )
 
@@ -121,6 +126,7 @@ def run_overlay(args: argparse.Namespace) -> int:
         weights_dir=args.weights_dir,
         detector_key=args.detector,
         device=args.device,
+        tensorrt=args.tensorrt,
     )
     estimator.warmup(3)
     source = VideoFileSource(args.video, camera_id="file-01", session_id="overlay")
@@ -155,6 +161,7 @@ def run_analyze(args: argparse.Namespace) -> int:
         weights_dir=args.weights_dir,
         detector_key=args.detector,
         device=args.device,
+        tensorrt=args.tensorrt,
     )
     estimator.warmup(3)
     session_id = args.session_id or args.video.stem

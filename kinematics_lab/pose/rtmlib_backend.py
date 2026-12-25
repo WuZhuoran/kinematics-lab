@@ -9,6 +9,7 @@ import contextlib
 import io
 import logging
 import time
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -16,6 +17,12 @@ import numpy as np
 from kinematics_lab.capture.base import FramePacket
 from kinematics_lab.pose.base import PersonPose, PoseFrame, persons_from_arrays
 from kinematics_lab.pose.registry import ModelManifest, ModelManifestError, verify_weights
+from kinematics_lab.pose.tensorrt import (
+    TensorRtEngine,
+    build_onnx_engine,
+    ensure_engine,
+    rtmlib_inference,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -28,6 +35,9 @@ class RtmPoseBackend:
         detector: Registry entry of the YOLOX person detector.
         weights_dir: Directory holding both ONNX files.
         device: ONNX Runtime device, `cpu` or `cuda`.
+        tensorrt: Run both models as TensorRT engines built on this device and
+            cached under `weights_dir/engines`; rtmlib keeps the pre- and
+            post-processing. Needs a CUDA GPU.
     """
 
     def __init__(
@@ -37,6 +47,7 @@ class RtmPoseBackend:
         weights_dir: Path,
         *,
         device: str = "cpu",
+        tensorrt: bool = False,
     ) -> None:
         if detector.task != "person-detection":
             raise ModelManifestError(f"{detector.key} is not a person detector")
@@ -45,7 +56,9 @@ class RtmPoseBackend:
         self.manifest = manifest
         self.detector = detector
         self._skeleton = manifest.pose_skeleton
-        self._runtime = f"onnx-{device}"
+        self._runtime = "tensorrt-cuda" if tensorrt else f"onnx-{device}"
+        if tensorrt:
+            device = "cpu"  # rtmlib's ONNX Runtime sessions are replaced below
         pose_path = verify_weights(manifest, weights_dir)
         detector_path = verify_weights(detector, weights_dir)
         width, height = detector.input_size
@@ -64,6 +77,14 @@ class RtmPoseBackend:
                 device=device,
             )
         logger.debug("rtmlib: %s", loaded.getvalue().strip())
+        if tensorrt:
+            for model, path, tool in (
+                (detector, detector_path, self._detect),
+                (manifest, pose_path, self._estimate),
+            ):
+                engine = ensure_engine(model, weights_dir, partial(build_onnx_engine, path))
+                # rtmlib tools call self.inference(img) between their pre- and post-processing.
+                tool.inference = rtmlib_inference(TensorRtEngine(engine))
 
     @property
     def model_id(self) -> str:
