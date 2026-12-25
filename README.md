@@ -102,7 +102,10 @@ troubleshooting.
 Status: Proposed. Repetition segmentation
 ([#39](https://github.com/WuZhuoran/kinematics-lab/issues/39)) and session
 comparison ([#40](https://github.com/WuZhuoran/kinematics-lab/issues/40)) are
-planned for Phase 1; instructor-approved rules follow in Phase 5.
+planned for Phase 1. Scoring against a reference video
+([#94](https://github.com/WuZhuoran/kinematics-lab/issues/94)) and showing how
+to improve ([#95](https://github.com/WuZhuoran/kinematics-lab/issues/95)) are
+planned for Phase 4; instructor-approved rules follow in Phase 5.
 
 A recording is judged against a reference, such as the instructor performing
 the same technique with the same camera setup:
@@ -113,6 +116,13 @@ the same technique with the same camera setup:
    time warping as an experimental option.
 4. Compare each measurement with a tolerance the instructor sets, and show the
    frame and value behind every finding.
+5. Combine the metrics into a movement accuracy score from 0 to 100 %, shown
+   next to the metrics it comes from.
+6. Show both movements side by side, highlight the largest differences and
+   suggest what to change.
+
+The score says how closely a movement matches one reference from the same camera
+view. It does not say how accurate the pose measurement is.
 
 Tolerances and rules are checked against instructor ratings before they are
 used for feedback.

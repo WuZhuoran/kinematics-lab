@@ -1,6 +1,6 @@
 # 04 – Software Requirements Specification (SRS)
 
-**Version:** 0.1 (draft) · **System:** `kinematics_lab` · **Scope:** Phases 0–2
+**Version:** 0.1 (draft) · **System:** `kinematics_lab` · **Scope:** Phases 0–2; §2.9 is proposed for Phase 4
 
 Verification methods: **T** = test, **A** = analysis, **I** = inspection, **D** = demonstration.
 Values marked **(provisional)** are confirmed after Phase 0 measurements and Phase 1 benchmark.
@@ -107,6 +107,23 @@ Architecture details: `05-architecture.md`.
 | SRS-DATA-007 | Session data shall be readable only by an authorised local group (POSIX permissions 0750/0640 or stricter). | URS-042 | T | 1 |
 | SRS-DATA-008 | CSV export of keypoints and angles shall be available. | URS-023 | T | 1 |
 
+### 2.9 Reference comparison and improvement feedback (CMP / VIEW), Phase 4
+
+Status: Proposed. These requirements are outside the committed Phase 0–2 scope. They cover
+[#94](https://github.com/WuZhuoran/kinematics-lab/issues/94) (score) and [#95](https://github.com/WuZhuoran/kinematics-lab/issues/95) (differences and hints). The method is in architecture §5.7.
+
+| ID | Requirement | Trace | Ver. | Phase |
+|---|---|---|---|---|
+| SRS-CMP-003 | The system shall compare an attempt, recorded with any `CameraSource` or loaded from a file, with a selected reference video. Both shall be analysed with the same pose model, angle convention and smoothing settings. | URS-F06 | T | 4 |
+| SRS-CMP-004 | The system shall refuse to score, and state the reason, if the movement label, camera view, kicking side or skeleton of the two videos do not match. Mirroring the attempt shall be an explicit option stored with the result. | URS-F06 | T | 4 |
+| SRS-CMP-005 | The system shall align each attempt repetition with the reference repetition phase by phase on normalised time (0–100 %). Timing metrics shall use the original timestamps, not the aligned time. | URS-F06, URS-F03 | T | 4 |
+| SRS-CMP-006 | The system shall report joint-angle path, key positions, phase timing and foot path per repetition, each with its unit, reference value, attempt value, difference and frame IDs. | URS-F06 | T | 4 |
+| SRS-CMP-007 | The system shall calculate a movement accuracy score from 0 to 100 % per repetition and per session from a versioned scoring profile, and show it together with the metric scores. Identical input shall score 100 %. | URS-F06 | T | 4 |
+| SRS-CMP-008 | Invalid measurements shall be left out of the score and reported as coverage. Below 80 % coverage (provisional) the system shall give no score. Results shall be labelled `space = image_plane` and experimental until BM-06 is accepted. | URS-F06, URS-016 | T | 4 |
+| SRS-CMP-009 | The system shall give up to three improvement hints, ordered by lost score, each naming the body part, phase, direction and amount and linking to its frames. It shall give no hint for an invalid measurement or a difference within tolerance. Hints shall be labelled experimental until an instructor approves them. | URS-F07 | T | 4 |
+| SRS-VIEW-005 | The viewer shall show the reference and the attempt side by side at the same aligned point, each with the skeleton for its own `frame_id`, and shall optionally draw the reference skeleton over the attempt, scaled to the attempt and aligned at the hips. | URS-F07 | D, T | 4 |
+| SRS-VIEW-006 | The viewer shall highlight joints and time ranges outside the tolerance and jump to the frames behind each difference and hint. | URS-F07 | D | 4 |
+
 ## 3. Non-functional requirements
 
 | ID | Requirement | Trace | Ver. | Phase |
@@ -129,4 +146,5 @@ Architecture details: `05-architecture.md`.
 ## 5. Out of scope for this SRS version
 
 Multi-camera calibration and triangulation, metric 3D accuracy, DTW-based scoring, instructor rule engines,
-FastAPI/React dashboard, NFC, Stream Deck, Raspberry Pi remote (Phases 3–6).
+FastAPI/React dashboard, NFC, Stream Deck, Raspberry Pi remote (Phases 3–6). Reference comparison (§2.9) is
+specified in advance but not committed.
