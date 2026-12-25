@@ -2,7 +2,7 @@ import math
 
 import pytest
 
-from kinematics_lab.geometry.filters import one_euro, unwrap_degrees
+from kinematics_lab.geometry.filters import fold_hip_degrees, one_euro
 
 FRAME_NS = 33_333_333
 
@@ -50,9 +50,12 @@ def test_non_increasing_timestamps_are_rejected() -> None:
         one_euro([0, 0], [1.0, 2.0])
 
 
-def test_unwrapping_removes_the_jump_across_plus_minus_180_degrees() -> None:
-    assert unwrap_degrees([170.0, 179.0, -179.0, -170.0]) == [170.0, 179.0, 181.0, 190.0]
+def test_hip_flexion_stays_continuous_when_the_thigh_passes_180_degrees() -> None:
+    assert fold_hip_degrees([170.0, 179.0, -179.0, -170.0]) == [170.0, 179.0, 181.0, 190.0]
 
 
-def test_unwrapping_restarts_after_an_invalid_value() -> None:
-    assert unwrap_degrees([179.0, None, -179.0]) == [179.0, None, -179.0]
+def test_one_flipped_hip_value_does_not_shift_the_values_after_it() -> None:
+    # The nose crossed the trunk line in the third frame, which negates the angle.
+    raw = [66.0, 68.0, -92.0, 91.0, None, -20.0]
+
+    assert fold_hip_degrees(raw) == [66.0, 68.0, 268.0, 91.0, None, -20.0]

@@ -310,7 +310,7 @@ Implementation notes for `angles-v0.1` (`kinematics_lab/geometry/angles.py`):
 - Knee flexion ranges over 0°–180°. Hip flexion ranges over (−180°, 180°]; negative values are hip extension.
 - "Forward" is the side of the trunk line that the nose is on. If the nose lies on the trunk line, hip flexion is invalid with reason `facing_unknown`.
 - Reason codes: `missing:<keypoint>`, `low_conf:<keypoint>` (score below the threshold, default 0.3), `degenerate:<joint>` (coincident keypoints) and `facing_unknown`. Invalid angles are stored as null, never NaN.
-- Hip flexion wraps from +180° to −180° when the thigh passes straight up along the trunk, as in high and axe kicks or a front view ([#80](https://github.com/WuZhuoran/kinematics-lab/issues/80)). Raw values keep the (−180°, 180°] range. The smoothed copy is unwrapped within each run of valid frames before filtering, so it stays continuous and may exceed ±180° (for example 185° after 178°).
+- Hip flexion wraps from +180° to −180° when the thigh passes straight up along the trunk, as in high and axe kicks or a front view ([#80](https://github.com/WuZhuoran/kinematics-lab/issues/80)). Raw values keep the (−180°, 180°] range. The smoothed copy is folded into [−90°, 270°) before filtering, so it stays continuous and may exceed 180° (for example 185° after 178°).
 - Foot height is not implemented in v0.1.
 
 ## 8. Deployment
