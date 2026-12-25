@@ -20,7 +20,10 @@ one for small choices that a code comment can explain.
    - **Consequences:** what becomes easier and harder, and what must change
 
 3. **Set `Status: Proposed`** in the pull request, and change it to
-   `Accepted` before merge, once review agrees.
+   `Accepted` before merge, once review agrees. If the maintainer already
+   chose in a Decision issue, set `Accepted` and `Decided in: #<issue>`, keep
+   the options that weren't chosen under **Context**, and write
+   `Closes #<issue>` in the pull request.
 
 4. **Add the record to the table** in the README.
 

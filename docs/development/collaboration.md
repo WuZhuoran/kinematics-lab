@@ -32,15 +32,52 @@ conversations that aren't yet work items:
 | Category | Use |
 | --- | --- |
 | Q&A | Questions about setup, hardware or the code |
-| Ideas | Proposals whose scope isn't agreed yet |
+| Ideas | Proposals whose scope or options aren't clear yet |
+| Polls | Gathering input, for example from instructors, before the maintainer decides |
 | Show and tell | Milestone summaries and hardware results, linking the experiment issues |
 | Announcements | Releases and phase gates (maintainers) |
-| Polls | Choices that need contributor input |
 | General | Everything else |
+
+Discussions inform decisions but don't record them. When a discussion
+reaches concrete options, open a [Decision issue](#decisions) that links
+it. Once the decision is recorded, post the outcome in the discussion and
+close it.
 
 Pin a **Roadmap** discussion in Announcements that links to the
 [project board](https://github.com/users/WuZhuoran/projects/1) and the
 milestones, and update it at each phase gate.
+
+## Decisions
+
+A choice that only the maintainer can make, such as buying hardware, a data
+permission, a metric definition or a contract change, goes in a **Decision
+issue**. Agents don't make these choices alone.
+
+```mermaid
+flowchart LR
+    ask[Decision issue: options, trade-offs, resources, recommendation] --> answer[Maintainer replies 'Decision: …']
+    answer --> record[Pull request records it and closes the issue]
+    record --> unblocked[Blocked issues continue]
+```
+
+1. **Ask.** Open an issue with the **Decision** form, or the
+   `request-decision` skill for agents. It states the question, what is
+   blocked and by when, two to four options with their pros, cons,
+   consequences and resources needed, and a recommendation with reasons. It
+   carries `status:needs-decision`, and each issue that waits for it gets a
+   **Blocked by** link to it.
+2. **Answer.** The maintainer replies `Decision: <option>` with any
+   conditions. Questions about the options go in the same issue.
+3. **Record.** A pull request records the outcome and says
+   `Closes #<issue>`: a [decision record](../decisions/README.md) for
+   hard-to-reverse choices, otherwise the document or configuration the
+   decision changes. Merging closes the issue and unblocks the linked issues.
+
+Decisions waiting for the maintainer are the open issues labelled
+[`status:needs-decision`](https://github.com/WuZhuoran/kinematics-lab/issues?q=is%3Aopen+label%3Astatus%3Aneeds-decision).
+Issues are used instead of discussions because they appear on the project
+board, can block other issues and close when the recording pull request
+merges.
 
 ## Issues and the project board
 
@@ -53,8 +90,8 @@ milestones, and update it at each phase gate.
   Target date. Priority and sprint are fields, not labels.
 - **Milestones** match releases, as described in [RELEASING.md](../../RELEASING.md).
 
-The `start-issue` and `triage` skills in [`.github/skills`](../../.github/skills)
-give the exact steps.
+The `start-issue`, `request-decision` and `triage` skills in
+[`.github/skills`](../../.github/skills) give the exact steps.
 
 ## Branch protection
 

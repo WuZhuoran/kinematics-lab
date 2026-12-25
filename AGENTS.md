@@ -21,7 +21,8 @@ apply to agents as well as people.
    criteria, and finish it with a pull request that says `Closes #<issue>`.
    Discuss open questions and design ideas in
    [Discussions](https://github.com/WuZhuoran/kinematics-lab/discussions), and
-   open an issue once the scope is agreed.
+   open an issue once the scope is agreed. Put choices that need the
+   maintainer in a [Decision issue](docs/development/collaboration.md#decisions).
 2. **Keep changes focused.** Do what the issue asks and nothing else: no
    unrelated refactoring, speculative features or drive-by formatting. Record
    technical debt as a `type:chore` issue instead of a `TODO` comment.
@@ -63,7 +64,11 @@ apply to agents as well as people.
   short plan on the issue first.
 - **Autonomy:** you may pick up an issue, implement it, test it and open a pull
   request without asking. Ask instead of guessing when hardware behaviour, data
-  permissions, a metric definition or a contract change is unclear.
+  permissions, a metric definition or a contract change is unclear. Ask
+  through a Decision issue with the `request-decision` skill, giving the
+  options, trade-offs, resources and your recommendation, and link the work it
+  blocks. If the session can't continue without the answer, ask in the chat
+  too.
 - **Ask first** before adding a dependency or workflow, or changing a
   contract, unless the issue asks for it.
 - **Keep data and secrets out.** Never commit recordings, participant data,
@@ -80,8 +85,9 @@ apply to agents as well as people.
 | Topic | Where |
 | --- | --- |
 | Python, tests, docs, workflows and hardware code | [`.github/instructions`](.github/instructions) (applied by path) |
-| Step-by-step procedures | [`.github/skills`](.github/skills): `start-issue`, `open-pr`, `jetson-validation`, `add-model`, `add-dependency`, `write-adr`, `cut-release`, `triage` |
+| Step-by-step procedures | [`.github/skills`](.github/skills): `start-issue`, `open-pr`, `request-decision`, `jetson-validation`, `add-model`, `add-dependency`, `write-adr`, `cut-release`, `triage` |
 | Issues, board, Discussions and reviews | [Collaboration guide](docs/development/collaboration.md) |
 | Jetson power, long runs and hardware CI | [Jetson development guide](docs/development/jetson.md) |
 | Hardware and accuracy results | [Experiment template](.github/ISSUE_TEMPLATE/experiment.md) |
+| Choices that need the maintainer | [Decision form](.github/ISSUE_TEMPLATE/decision.yml) |
 | Proposals and reproducible problems | [Change template](.github/ISSUE_TEMPLATE/change.md) |

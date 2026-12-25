@@ -1,0 +1,80 @@
+name: Decision
+description: Ask the maintainer to choose between options, with a recommendation.
+title: "[Decision] "
+labels: ["type:change", "status:needs-decision"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form when work needs a choice that only the maintainer, or an
+        instructor through the maintainer, can make. Ask open-ended questions in
+        [Discussions](https://github.com/WuZhuoran/kinematics-lab/discussions)
+        first. Add a **Blocked by** link to this issue from every issue that
+        waits for the answer.
+
+        **To answer,** reply `Decision: <option>` with any conditions. A pull
+        request then records the outcome and closes this issue.
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+      description: The choice to make, in one or two sentences.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: >-
+        Why it comes up now, the facts that matter (say which are measured and
+        which are assumed), what is blocked, and by when an answer is needed.
+    validations:
+      required: true
+  - type: textarea
+    id: options
+    attributes:
+      label: Options
+      description: >-
+        Two to four options, including deferring the decision if that is
+        realistic. Add a comparison table if it helps.
+      value: |
+        #### A: <name>
+
+        - **What it means:**
+        - **Pros:**
+        - **Cons and risks:**
+        - **Consequences:** what becomes easier or harder, and how hard it is to reverse
+        - **Resources needed:** hardware, cost, time, people, accounts, data or consent
+
+        #### B: <name>
+
+        - **What it means:**
+        - **Pros:**
+        - **Cons and risks:**
+        - **Consequences:**
+        - **Resources needed:**
+    validations:
+      required: true
+  - type: textarea
+    id: recommendation
+    attributes:
+      label: Recommendation
+      description: The option you recommend and why, including what would change your mind.
+      placeholder: "A, because …"
+    validations:
+      required: true
+  - type: dropdown
+    id: record
+    attributes:
+      label: Where the outcome will be recorded
+      options:
+        - A decision record in docs/decisions (hard to reverse)
+        - The document or configuration the decision changes
+    validations:
+      required: true
+  - type: input
+    id: trace
+    attributes:
+      label: Trace
+      description: Issues, discussions, requirement or test IDs this relates to.
+      placeholder: "#… · SRS-… · discussion #…"
