@@ -93,6 +93,8 @@ This URS states what users need from Kinematics Lab in their own terms. It is th
 | URS-F03 | Phase detection (chamber, extension, retraction) and DTW comparison to instructor reference | 4 |
 | URS-F04 | Instructor-approved feedback rules for Taekwondo kicks and dance routines | 5 |
 | URS-F05 | Live practice feedback, session history and reports | 6 |
+| URS-F06 | Practitioners need to compare a camera recording of their movement with a reference video of the right movement, and see several metrics and one accuracy score from 0 to 100 % | 4 |
+| URS-F07 | Practitioners need to see where their movement differs from the reference and what to change to improve | 4 |
 
 ## 6. Glossary
 
@@ -102,3 +104,6 @@ This URS states what users need from Kinematics Lab in their own terms. It is th
 | Image-plane angle | Angle computed from 2D pixel coordinates; depends on camera viewpoint |
 | Session | One continuous recording with one manifest |
 | Repetition | One execution of a movement (e.g. one front kick) |
+| Reference video | Recording of the right movement, such as an instructor's demonstration, that an attempt is compared with |
+| Attempt | The practitioner's recording that is compared with a reference video |
+| Movement accuracy score | 0–100 % similarity between an attempt and one reference video; not the accuracy of the pose measurement and not an instructor's grade |

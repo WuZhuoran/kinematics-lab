@@ -80,6 +80,30 @@ consistency. Recognize repetitions and phases with explicit state transitions.
 Separately, align sequences with dynamic time warping and compare normalized
 angles and trajectories against a reference.
 
+Two proposed features turn that comparison into something a student can use:
+
+1. **Score against a reference video**
+   ([#94](https://github.com/WuZhuoran/kinematics-lab/issues/94)). The user picks
+   a video of the right movement and records an attempt with a camera. The
+   application aligns the repetitions and reports joint angles, key positions,
+   phase timing and foot path. It combines them into a movement accuracy score
+   from 0 to 100 %.
+2. **Show the differences and how to improve**
+   ([#95](https://github.com/WuZhuoran/kinematics-lab/issues/95)). The viewer shows
+   both movements at the same point, highlights the largest differences and
+   suggests what to change, such as "Chamber: bend the right knee 12° more".
+
+Both work with one camera, so they can start after Phase 1 without waiting for
+calibrated 3D. Until then they compare image-plane angles, and both videos need
+the same camera view. The score measures similarity to one reference; it is not
+an instructor's grade. Its formula is an open decision
+([#96](https://github.com/WuZhuoran/kinematics-lab/issues/96)).
+
+**Acceptance for both features:** a clip compared with itself scores 100 %, and
+larger synthetic errors never raise the score. Every score and hint leads back to
+a measurement and its frames. Report how the score agrees with instructor ratings
+before removing the experimental label.
+
 **Phase 5: instructor-reviewed modules.**
 
 | Module | Initial focus | Feedback to validate |

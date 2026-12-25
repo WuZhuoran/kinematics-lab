@@ -1,6 +1,6 @@
 # 06 – Test & Validation Plan
 
-**Version:** 0.1 (draft) · **Covers:** Phases 0–2 · **Verifies:** `04-srs.md` · **Validates:** `03-urs.md`
+**Version:** 0.1 (draft) · **Covers:** Phases 0–2; Phase 4 reference comparison proposed · **Verifies:** `04-srs.md` · **Validates:** `03-urs.md`
 
 ## 1. Objectives
 
@@ -45,6 +45,7 @@
 | CLIP-06 | Front kick with bystander entering | Side | Subject selection |
 | CLIP-07 | Static poses held at goniometer-measured knee angles (e.g. ~0°, 45°, 90°) | Side, camera perpendicular | Image-plane angle accuracy |
 | CLIP-08 | Synthetic sequences (generated) | — | Unit tests (geometry, segmentation, gaps) |
+| CLIP-09 | Phase 4, proposed: reference front kick by an instructor, and attempts by at least 5 adults, including deliberate faults (low chamber, bent knee at extension, slow retraction) | Side, same view for all | Reference comparison, BM-06 |
 
 Each clip is recorded with Nicla in Phase 1 and re-recorded with FLIR in Phase 2 (same subject, positions, lighting).
 Adult volunteers first; minors only after consent process (URS-041).
@@ -143,6 +144,7 @@ in `docs/decisions`.
 | BM-03 | Nicla vs FLIR camera comparison | Comparison report |
 | BM-04 | Exposure/frame-rate sweep on FLIR for kick-peak blur and foot keypoint confidence | Recommended capture settings |
 | BM-05 | Thermal/power: 30-min run in 25 W and MAXN SUPER modes | Throttling report |
+| BM-06 | Phase 4, proposed: movement accuracy score vs instructor ratings on CLIP-09. Includes rank correlation, spread when the same person repeats the movement, and the effect of a camera 15° and 30° off the reference view | Score validity report; scoring profile confirmed or changed |
 
 ## 9. Test cases
 
@@ -189,6 +191,12 @@ in `docs/decisions`.
 | TC-P1-DEMO | Five front kicks demo | SRS-SEG-001, SRS-VIEW-001, SRS-VIEW-002 | System / acceptance | Jetson + Nicla (or FLIR) | 1 | Record 5 front kicks (side view); replay, pause at each peak | 5 reps detected; skeleton usable at peak (instructor visual check); hip/knee angles shown |
 | TC-S-001 | Setup reproducibility | SRS-NFR-007 | Demonstration | Fresh Jetson | 0–1 | Flash, run setup script, run smoke tests | Pass without manual fixes |
 | TC-S-002 | CI quality gates | SRS-NFR-006, SRS-NFR-008 | Inspection | CI | 1 | Run CI pipeline | Unit tests, ruff, mypy pass on x86 without GPU/camera |
+| TC-U-016 | Movement accuracy score | SRS-CMP-006, SRS-CMP-007 | Unit | CI | 4 | Score synthetic repetitions: identical, within tolerance, growing error, beyond every limit | 100 % for identical and within tolerance; score never rises as the error grows; 0 % beyond every limit; metric scores and profile version stored |
+| TC-U-017 | Phase alignment and timing | SRS-CMP-005 | Unit | CI | 4 | Compare a synthetic repetition with a copy whose extension phase is stretched | Angle-path difference ≤ 0.5° (provisional); timing metric equals the known change in phase shares |
+| TC-U-018 | Comparability and coverage | SRS-CMP-004, SRS-CMP-008 | Unit | CI | 4 | Mismatch movement, view, side and skeleton one at a time; invalidate samples to just above and just below the minimum coverage | Refused with the right reason; mirrored attempt scored when the option is set; no score below the minimum; results labelled image_plane and experimental |
+| TC-U-019 | Improvement hints | SRS-CMP-009 | Unit | CI | 4 | Inject known differences, a difference within tolerance and an invalid joint | At most 3 hints, ordered by lost score, with the right body part, phase, direction and amount; none for the last two cases |
+| TC-I-014 | Reference comparison end to end | SRS-CMP-003, SRS-CMP-007 | Integration | Jetson + camera | 4 | Analyse a reference video, record an attempt with a camera, compare them; also compare the reference with itself | Metrics, coverage and score stored; self-comparison gives 100 %; both runs use the same model and settings |
+| TC-V-002 | Difference view | SRS-VIEW-005, SRS-VIEW-006 | Demonstration | Jetson | 4 | User compares an attempt that has a deliberate fault and follows each hint to its frames | Both skeletons match their own frames; the fault is highlighted; user can say what to change |
 
 ## 10. Traceability matrix (SRS → URS → TC)
 
@@ -232,10 +240,19 @@ in `docs/decisions`.
 | SRS-SEG-003 | URS-014 | TC-V-001 |
 | SRS-CMP-001 | URS-015 | TC-I-011 |
 | SRS-CMP-002 | URS-F03 | TC-I-011 |
+| SRS-CMP-003 | URS-F06 | TC-I-014 |
+| SRS-CMP-004 | URS-F06 | TC-U-018 |
+| SRS-CMP-005 | URS-F06, URS-F03 | TC-U-017 |
+| SRS-CMP-006 | URS-F06 | TC-U-016 |
+| SRS-CMP-007 | URS-F06 | TC-U-016, TC-I-014, BM-06 |
+| SRS-CMP-008 | URS-F06, URS-016 | TC-U-018 |
+| SRS-CMP-009 | URS-F07 | TC-U-019 |
 | SRS-VIEW-001 | URS-010, URS-014 | TC-V-001, TC-P1-DEMO |
 | SRS-VIEW-002 | URS-011, URS-012, URS-016 | TC-V-001, TC-P1-DEMO |
 | SRS-VIEW-003 | URS-013 | TC-U-006 |
 | SRS-VIEW-004 | URS-031 | TC-H-003 |
+| SRS-VIEW-005 | URS-F07 | TC-V-002 |
+| SRS-VIEW-006 | URS-F07 | TC-V-002 |
 | SRS-MON-001 | URS-032 | TC-I-010 |
 | SRS-MON-002 | URS-031 | TC-I-010 |
 | SRS-MON-003 | URS-034 | TC-I-010 |
@@ -277,5 +294,7 @@ the release tag; link raw evidence (logs, Parquet) by session ID.
 - Phase 1–2 angles are **image-plane** measurements; they depend on viewpoint and are valid only for motion
   close to the plane perpendicular to the camera axis.
 - A plausible skeleton does not prove accurate joint positions; accuracy claims require annotated frames or a reference instrument.
+- A movement accuracy score (Phase 4, proposed) is similarity to one reference in one camera view. It is neither
+  measurement accuracy nor an instructor's grade.
 - Metric 3D accuracy is out of scope until Phase 3 (calibration repeatability, sync offset, reprojection error,
   and independent measurement errors with units).

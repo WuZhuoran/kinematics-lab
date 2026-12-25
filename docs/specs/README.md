@@ -68,3 +68,4 @@ filtered by requirement or test case.
 | 0.1 | 2026-12-18 | Initial draft from engineering plan v0.1 and research review |
 | 0.2 | 2026-12-18 | Added to the repository; YOLO-pose licence restriction lifted for Phases 0?2; schedule moved to the delivery plan; Python 3.14 |
 | 0.3 | 2026-12-23 | Reference platform moved to JetPack 7.2 and Python 3.12 in NVIDIA's PyTorch container ([decision 0008](../decisions/0008-jetpack-7-python-3-12-container.md)); SRS-NFR-001, architecture §8 and test environments updated |
+| 0.4 | 2026-12-24 | Proposed Phase 4 reference-video scoring and improvement hints added ([#93](https://github.com/WuZhuoran/kinematics-lab/issues/93)): URS-F06 and F07, SRS §2.9, architecture §5.7, TC-U-016 to 019, TC-I-014, TC-V-002 and BM-06; no change to Phases 0–2 |

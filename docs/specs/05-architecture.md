@@ -1,6 +1,6 @@
 # 05 – Architecture & Interface Specification
 
-**Version:** 0.1 (draft) · **Implements:** `04-srs.md` (Phases 0–2) · **Design horizon:** Phase 3 compatible
+**Version:** 0.1 (draft) · **Implements:** `04-srs.md` (Phases 0–2; §5.7 proposed for Phase 4) · **Design horizon:** Phase 3 compatible
 
 ## 1. Architecture principles
 
@@ -197,6 +197,51 @@ class AngleValue:
 | calibration_id | str | — |
 | n_views | int | — |
 
+### 5.7 Reference comparison result (Phase 4, proposed)
+
+Status: Proposed. The scoring method and its numbers wait for the decision in [#96](https://github.com/WuZhuoran/kinematics-lab/issues/96); none of them has been
+measured. Requirements: SRS-CMP-003 to SRS-CMP-009.
+
+```mermaid
+flowchart LR
+    R[Reference video] --> A[Pose, angles and phases]
+    B[Attempt: camera or file] --> A
+    A --> C{Comparable?}
+    C -- no --> N[Reason, no score]
+    C -- yes --> D[Align phase by phase]
+    D --> M[Metrics and coverage]
+    M --> S[Score 0–100 %]
+    M --> H[Differences and hints]
+```
+
+The reference is an ordinary session, so it uses the same analysis, storage, consent and retention rules as the
+attempt. One repetition of it is chosen as the reference repetition.
+
+Each metric difference `d` becomes a metric score. It is 100 % up to a tolerance `T`, 0 % from a limit `L`, and linear
+in between: `100 × clamp((L − d) / (L − T), 0, 1)`. The repetition score is the weighted mean of the metric scores,
+and the session score is the mean of the scored repetitions.
+
+| Metric | Difference `d` | Weight | `T` | `L` |
+|---|---|---|---|---|
+| Joint-angle path | Mean absolute hip and knee flexion difference over the aligned repetition | 40 % | 5° | 30° |
+| Key positions | Mean absolute hip and knee flexion difference at chamber and peak extension | 30 % | 5° | 30° |
+| Phase timing | Mean absolute difference in each phase's share of the repetition duration | 15 % | 3 percentage points | 20 percentage points |
+| Foot path | Mean distance between foot positions, relative to the hips and divided by leg length | 15 % | 0.05 | 0.40 |
+
+For example, differences of 12°, 10°, 8 percentage points and 0.12 give metric scores of 72 %, 80 %, 71 % and 80 %,
+and a repetition score of 75 %.
+
+- **Profiles:** weights, tolerances and limits live in a versioned profile per movement. Scores from different profile
+  versions, pose models or references are not comparable.
+- **Coverage:** the share of the samples needed by the metrics that are valid. A metric without valid samples is left
+  out and the remaining weights are rescaled. Below the minimum coverage there is no score.
+- **Reported, not scored:** total duration and the spread between repetitions.
+- **Hints:** fixed templates turn the differences that cost the most score into text. No language model is involved.
+
+The result is stored in `derived/comparison__<run_id>.json` of the attempt session. It holds the reference session and
+repetition, profile version, model ID, angle convention, `space`, mirroring, metric values with frame IDs, coverage,
+scores and hints.
+
 ## 6. Storage layout and schemas
 
 ```text
@@ -211,6 +256,7 @@ class AngleValue:
     derived/<camera_id>/pose2d__<model_id>.parquet
     derived/<camera_id>/angles__<model_id>.parquet
     derived/results__<run_id>.json    (repetitions, summaries)
+    derived/comparison__<run_id>.json (reference comparison; Phase 4, proposed)
     annotations/                      (instructor labels; never overwritten by software)
     logs/app.jsonl, logs/health.jsonl
 ```

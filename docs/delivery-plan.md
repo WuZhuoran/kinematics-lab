@@ -23,6 +23,20 @@ Phases 3–6 stay in the engineering plan. Phase 1–2 work must not block them:
 keep multi-camera frame identity, calibration fields and the reserved 3D schema
 from [architecture §5.6](specs/05-architecture.md#56-reserved-3d-observation-phase-3-not-populated-in-phases-12).
 
+### Planned after Phase 1, not scheduled
+
+These Phase 4 features are specified but have no sprint. They need one camera and
+the Phase 1 comparison, not calibrated 3D, so they can start after M1. The dates
+for Phases 0–2 don't change. Decide when to schedule them at the M1 gate.
+
+| Feature | Waits for | Estimate |
+| --- | --- | --- |
+| Score a recorded movement against a reference video [#94](https://github.com/WuZhuoran/kinematics-lab/issues/94) | Recorder [#24](https://github.com/WuZhuoran/kinematics-lab/issues/24), session comparison [#40](https://github.com/WuZhuoran/kinematics-lab/issues/40), scoring decision [#96](https://github.com/WuZhuoran/kinematics-lab/issues/96) | 4 ideal days |
+| Show differences from the reference and how to improve [#95](https://github.com/WuZhuoran/kinematics-lab/issues/95) | Viewer [#37](https://github.com/WuZhuoran/kinematics-lab/issues/37), scoring [#94](https://github.com/WuZhuoran/kinematics-lab/issues/94) | 3 ideal days |
+
+The estimates leave out the BM-06 study, which also needs an instructor to rate
+clips.
+
 ## Assumptions
 
 - **Capacity.** One developer with about 8 focused days per two-week sprint,
@@ -133,6 +147,7 @@ critical-path issues have priority **P0**; the remaining gate requirements are
 | M0 (Jan 29) | Phase 1 go/no-go; PySpin fallback if needed; lens choice | [#20](https://github.com/WuZhuoran/kinematics-lab/issues/20) |
 | End of S5 | Default pose model, recorded in `docs/decisions` | [#32](https://github.com/WuZhuoran/kinematics-lab/issues/32) |
 | M1 (Apr 9) | Phase 1 accepted; Phase 2 committed or stretch | [#43](https://github.com/WuZhuoran/kinematics-lab/issues/43) |
+| M1 (Apr 9) | When to schedule reference scoring and improvement hints; how the score is calculated | [#94](https://github.com/WuZhuoran/kinematics-lab/issues/94), [#95](https://github.com/WuZhuoran/kinematics-lab/issues/95), [#96](https://github.com/WuZhuoran/kinematics-lab/issues/96) |
 | Before S8 | Spinnaker adapter design review | [#45](https://github.com/WuZhuoran/kinematics-lab/issues/45) |
 | M2 (Jun 18) | Phase 2 accepted; Phase 3 readiness | [#55](https://github.com/WuZhuoran/kinematics-lab/issues/55) |
 
@@ -160,6 +175,7 @@ formally waived, and no `severity:1` issue is open.
 | R8 | The Jetson throttles during long runs | Active cooling; log clocks and temperature | [#33](https://github.com/WuZhuoran/kinematics-lab/issues/33), [#54](https://github.com/WuZhuoran/kinematics-lab/issues/54) |
 | R9 | One developer's capacity | S8 slack, S13 buffer and the slip rule | This plan |
 | R10 | No Jetson GPU runtime or PySpin wheel for the project's Python | GPU runtime resolved by running Python 3.12 in NVIDIA's PyTorch container; PySpin for Python 3.12 still to check | [#10](https://github.com/WuZhuoran/kinematics-lab/issues/10), [#14](https://github.com/WuZhuoran/kinematics-lab/issues/14), [#18](https://github.com/WuZhuoran/kinematics-lab/issues/18), [#74](https://github.com/WuZhuoran/kinematics-lab/issues/74), [0008](decisions/0008-jetpack-7-python-3-12-container.md) |
+| R11 | Users read the movement accuracy score as a precise grade, or a different camera view lowers it | Require the same view; always show the metrics; keep it experimental until compared with instructor ratings (BM-06) | [#94](https://github.com/WuZhuoran/kinematics-lab/issues/94), [#96](https://github.com/WuZhuoran/kinematics-lab/issues/96) |
 
 ## How the plan maps to GitHub
 
