@@ -1,0 +1,104 @@
+"""RTMPose backend via `rtmlib`: YOLOX person detector, then RTMPose Halpe-26 keypoints.
+
+Needs the optional `rtmpose` extra: `uv sync --extra rtmpose`. `rtmlib` is
+imported only when a backend is created. Both models are ONNX files checked
+against their manifests; nothing is downloaded at run time.
+"""
+
+import contextlib
+import io
+import logging
+import time
+from pathlib import Path
+
+import numpy as np
+
+from kinematics_lab.capture.base import FramePacket
+from kinematics_lab.pose.base import PersonPose, PoseFrame, persons_from_arrays
+from kinematics_lab.pose.registry import ModelManifest, ModelManifestError, verify_weights
+
+logger = logging.getLogger(__name__)
+
+
+class RtmPoseBackend:
+    """Top-down pose estimation: detect people, then estimate keypoints in each box.
+
+    Args:
+        manifest: Registry entry of the RTMPose model.
+        detector: Registry entry of the YOLOX person detector.
+        weights_dir: Directory holding both ONNX files.
+        device: ONNX Runtime device, `cpu` or `cuda`.
+    """
+
+    def __init__(
+        self,
+        manifest: ModelManifest,
+        detector: ModelManifest,
+        weights_dir: Path,
+        *,
+        device: str = "cpu",
+    ) -> None:
+        if detector.task != "person-detection":
+            raise ModelManifestError(f"{detector.key} is not a person detector")
+        from rtmlib import YOLOX, RTMPose
+
+        self.manifest = manifest
+        self.detector = detector
+        self._skeleton = manifest.pose_skeleton
+        self._runtime = f"onnx-{device}"
+        pose_path = verify_weights(manifest, weights_dir)
+        detector_path = verify_weights(detector, weights_dir)
+        width, height = detector.input_size
+        loaded = io.StringIO()
+        with contextlib.redirect_stdout(loaded):  # rtmlib prints each model it loads
+            self._detect = YOLOX(
+                str(detector_path),
+                model_input_size=(height, width),
+                backend="onnxruntime",
+                device=device,
+            )
+            self._estimate = RTMPose(
+                str(pose_path),
+                model_input_size=manifest.input_size,
+                backend="onnxruntime",
+                device=device,
+            )
+        logger.debug("rtmlib: %s", loaded.getvalue().strip())
+
+    @property
+    def model_id(self) -> str:
+        """Pose model, detector and runtime, joined as `<pose>+<detector>@onnx-cpu`."""
+        return f"{self.manifest.key}+{self.detector.key}@{self._runtime}"
+
+    def warmup(self, n: int = 20) -> None:
+        """Run the detector `n` times and the pose model on one full-image box each time."""
+        width, height = self.detector.input_size
+        blank = np.zeros((height, width, 3), dtype=np.uint8)
+        for _ in range(n):
+            self._detect(blank)
+            self._estimate(blank, bboxes=[[0, 0, width, height]])
+
+    def infer(self, frame: FramePacket) -> PoseFrame:
+        """Estimate poses in one BGR frame."""
+        if frame.pixel_format != "BGR8":
+            raise ValueError(f"RTMPose needs BGR8 frames, got {frame.pixel_format}")
+        start = time.perf_counter()
+        persons = self._predict(frame.image)
+        inference_ms = (time.perf_counter() - start) * 1000
+        return PoseFrame(
+            session_id=frame.session_id,
+            camera_id=frame.camera_id,
+            frame_id=frame.frame_id,
+            timestamp_ns=frame.timestamp_ns,
+            persons=persons,
+            model_id=self.model_id,
+            inference_ms=inference_ms,
+        )
+
+    def _predict(self, image: np.ndarray) -> list[PersonPose]:
+        boxes = np.asarray(self._detect(image), dtype=np.float32).reshape(-1, 4)
+        # rtmlib falls back to the whole image when given no boxes; no person means no pose.
+        if len(boxes) == 0:
+            return []
+        keypoints, scores = self._estimate(image, bboxes=boxes.tolist())
+        return persons_from_arrays(boxes, keypoints, scores, self._skeleton)

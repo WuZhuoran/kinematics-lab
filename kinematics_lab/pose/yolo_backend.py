@@ -12,45 +12,11 @@ from pathlib import Path
 import numpy as np
 
 from kinematics_lab.capture.base import FramePacket
-from kinematics_lab.geometry.conventions import SKELETONS, SkeletonName
-from kinematics_lab.pose.base import PersonPose, PoseFrame
+from kinematics_lab.geometry.conventions import SKELETONS
+from kinematics_lab.pose.base import PersonPose, PoseFrame, persons_from_arrays
 from kinematics_lab.pose.registry import ModelManifest, verify_weights
 
 logger = logging.getLogger(__name__)
-
-
-def to_persons(
-    boxes_xyxy: np.ndarray,
-    keypoints_xy: np.ndarray,
-    keypoint_scores: np.ndarray,
-    skeleton: SkeletonName,
-) -> list[PersonPose]:
-    """Convert one frame of YOLO output arrays to `PersonPose` records.
-
-    Args:
-        boxes_xyxy: (N, 4) boxes in image pixels.
-        keypoints_xy: (N, K, 2) keypoints in image pixels, in model order.
-        keypoint_scores: (N, K) keypoint confidence in [0, 1].
-        skeleton: Skeleton the model's keypoint order follows.
-    """
-    expected = len(SKELETONS[skeleton].keypoints)
-    if keypoints_xy.shape[1:] != (expected, 2):
-        raise ValueError(f"expected (N, {expected}, 2) keypoints, got {keypoints_xy.shape}")
-    return [
-        PersonPose(
-            person_id=i,
-            bbox_xyxy=(
-                float(boxes_xyxy[i, 0]),
-                float(boxes_xyxy[i, 1]),
-                float(boxes_xyxy[i, 2]),
-                float(boxes_xyxy[i, 3]),
-            ),
-            keypoints_px=keypoints_xy[i].astype(np.float32),
-            scores=np.clip(keypoint_scores[i], 0.0, 1.0).astype(np.float32),
-            skeleton=skeleton,
-        )
-        for i in range(len(boxes_xyxy))
-    ]
 
 
 class YoloPoseBackend:
@@ -80,7 +46,7 @@ class YoloPoseBackend:
         runtime = "tensorrt" if path.suffix == ".engine" else "torch"
         self._runtime = f"{runtime}-{device.split(':')[0]}"
         self._model = YOLO(str(path), task="pose")
-        if not SKELETONS[manifest.skeleton].has("left_big_toe"):
+        if not SKELETONS[manifest.pose_skeleton].has("left_big_toe"):
             logger.warning(
                 "model %s has no foot keypoints; foot metrics will be unavailable", manifest.key
             )
@@ -125,9 +91,9 @@ class YoloPoseBackend:
         )[0]
         if result.keypoints is None or len(result.boxes) == 0:
             return []
-        return to_persons(
+        return persons_from_arrays(
             result.boxes.xyxy.cpu().numpy(),
             result.keypoints.xy.cpu().numpy(),
             result.keypoints.conf.cpu().numpy(),
-            self.manifest.skeleton,
+            self.manifest.pose_skeleton,
         )

@@ -37,5 +37,8 @@ released yet; see [RELEASING.md](RELEASING.md).
   checks weights against their SHA-256.
 - Ultralytics YOLO-pose backend (optional `yolo` extra) with manifests for
   YOLO11 and YOLO26 n and s pose models.
+- RTMPose backend via `rtmlib` (optional `rtmpose` extra) with Halpe-26 foot
+  keypoints and YOLOX person detectors, and `kinlab overlay` to draw skeletons
+  on a video.
 
 [Unreleased]: https://github.com/WuZhuoran/kinematics-lab/commits/main

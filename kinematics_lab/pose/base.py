@@ -7,7 +7,7 @@ from typing import Literal, Protocol
 import numpy as np
 
 from kinematics_lab.capture.base import FramePacket
-from kinematics_lab.geometry.conventions import SkeletonName
+from kinematics_lab.geometry.conventions import SKELETONS, SkeletonName
 from kinematics_lab.pose.registry import ModelManifest
 
 type FrameKey = tuple[str, str, int]
@@ -99,3 +99,39 @@ def index_by_frame(poses: Iterable[PoseFrame]) -> dict[FrameKey, PoseFrame]:
             raise ValueError(f"two pose results for frame {pose.key}")
         index[pose.key] = pose
     return index
+
+
+def persons_from_arrays(
+    boxes_xyxy: np.ndarray,
+    keypoints_xy: np.ndarray,
+    keypoint_scores: np.ndarray,
+    skeleton: SkeletonName,
+) -> list[PersonPose]:
+    """Convert one frame of backend output arrays to `PersonPose` records.
+
+    Scores are clipped to [0, 1]; some backends report values slightly outside it.
+
+    Args:
+        boxes_xyxy: (N, 4) boxes in image pixels.
+        keypoints_xy: (N, K, 2) keypoints in image pixels, in model order.
+        keypoint_scores: (N, K) keypoint confidence in [0, 1].
+        skeleton: Skeleton the model's keypoint order follows.
+    """
+    expected = len(SKELETONS[skeleton].keypoints)
+    if keypoints_xy.shape[1:] != (expected, 2):
+        raise ValueError(f"expected (N, {expected}, 2) keypoints, got {keypoints_xy.shape}")
+    return [
+        PersonPose(
+            person_id=i,
+            bbox_xyxy=(
+                float(boxes_xyxy[i, 0]),
+                float(boxes_xyxy[i, 1]),
+                float(boxes_xyxy[i, 2]),
+                float(boxes_xyxy[i, 3]),
+            ),
+            keypoints_px=keypoints_xy[i].astype(np.float32),
+            scores=np.clip(keypoint_scores[i], 0.0, 1.0).astype(np.float32),
+            skeleton=skeleton,
+        )
+        for i in range(len(boxes_xyxy))
+    ]
