@@ -18,6 +18,14 @@ ground truth.
 
 Application sessions are written to `recordings/`, which is also ignored.
 
+## Public datasets
+
+Public pose and motion-capture datasets, such as Halpe-FullBody, MADS and the
+Kyokushin karate recordings, are kept on the Jetson under `~/kinlab/datasets`,
+not in this folder. [Specification 08](../docs/specs/08-public-datasets.md)
+lists them, explains how to fetch them and says which one to use for each
+check.
+
 ## Reference annotations
 
 For each reference movement, record the movement name, instructor

@@ -51,6 +51,8 @@ your user in the `docker` group, about 35 GB free for the base image, and
    ~/kinlab/models/             weights named in models/*.json
    ~/kinlab/models/candidates/  models under evaluation (see models/README.md)
    ~/kinlab/sessions/           output of kinlab analyze
+   ~/kinlab/datasets/           public datasets (see docs/specs/08-public-datasets.md)
+   ~/kinlab/bench/              benchmark results and logs
    ```
 
 3. Run the tests, then the pipeline on the GPU:
