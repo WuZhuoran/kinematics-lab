@@ -216,7 +216,9 @@ def _plot(panel: np.ndarray, data: SessionData, now_s: float, top: int) -> None:
     in_window = np.abs(data.series_t_s - now_s) <= WINDOW_S / 2
     xs = left + (data.series_t_s[in_window] - now_s + WINDOW_S / 2) / WINDOW_S * (right - left)
     for name in ANGLE_NAMES:
-        ys = bottom - (data.series[name][in_window] - low) / (high - low) * (bottom - top)
+        # Unwrapped hip flexion can exceed 180°; pin out-of-range values to the plot edge.
+        values = np.clip(data.series[name][in_window], low, high)
+        ys = bottom - (values - low) / (high - low) * (bottom - top)
         finite = np.isfinite(ys)
         # Draw each run of valid values separately so gaps stay visible.
         for run in np.split(np.arange(len(ys)), np.flatnonzero(~finite)):

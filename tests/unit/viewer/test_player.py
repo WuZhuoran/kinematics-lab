@@ -1,3 +1,4 @@
+from dataclasses import replace
 from pathlib import Path
 
 import cv2
@@ -37,6 +38,23 @@ def session(frame_count: int) -> SessionData:
         )
         angles[key] = compute_angles(person)
     return SessionData.from_records(poses, angles, angles)
+
+
+def test_angle_curves_beyond_the_plot_range_stay_inside_the_plot() -> None:
+    full = session(5)
+    smoothed = {
+        key: [replace(a, value_deg=190.0) if a.name == "hip_flexion_R" else a for a in angles]
+        for key, angles in full.smoothed.items()
+    }
+    data = SessionData.from_records(full.poses, full.angles, smoothed)
+    black = np.zeros((600, 600, 3), dtype=np.uint8)
+
+    rendered = render_frame(black, ("s", "cam", 2), 2 * FRAME_NS, data, min_score=0.3)
+
+    panel = rendered[:, 600:]
+    # Unclipped, 190° would be drawn about 17 px above the plot (rows ~157); the band
+    # between the angle labels and the "180" axis label is pure panel background.
+    assert (panel[145:166] == 24).all()
 
 
 def test_overlay_is_drawn_from_the_pose_with_the_displayed_frame_id() -> None:
