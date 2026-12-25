@@ -5,6 +5,11 @@ All notable changes to Kinematics Lab are documented here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). No version has been
 released yet; see [RELEASING.md](RELEASING.md).
 
+Pull requests don't edit this file. Each one lists its user-visible changes in
+the Changelog section of its description, and
+[`scripts/collect_changelog.py`](scripts/collect_changelog.py) gathers them
+here when a version is released.
+
 ## [Unreleased]
 
 ### Added

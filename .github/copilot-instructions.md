@@ -21,8 +21,9 @@ session path and verify that model manifests remain trackable. Validate
 Follow [CONTRIBUTING.md](../CONTRIBUTING.md): link an issue, branch as
 `<type>/<short-description>`, title pull requests `<area>: <summary>` and
 squash-merge into `main`. Base every pull request on `main`; do not stack
-branches. Add user-visible changes under `Unreleased` in
-[CHANGELOG.md](../CHANGELOG.md), record architectural decisions in
+branches. List user-visible changes in the Changelog section of the pull
+request description, not in `CHANGELOG.md`; record
+architectural decisions in
 [docs/decisions](../docs/decisions/README.md) and follow
 [RELEASING.md](../RELEASING.md) for versions. Release workflows are planned
 but not yet added. Engineering principles and agent rules are in

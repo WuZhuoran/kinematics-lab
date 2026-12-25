@@ -233,7 +233,8 @@ Views: **Board** (by status), **Current sprint**, **Sprint plan** (by sprint),
 ### Definition of done
 
 - Acceptance criteria in the issue are checked.
-- Code changes pass CI (ruff, mypy, pytest) and update the CHANGELOG.
+- Code changes pass CI (ruff, mypy, pytest) and fill in the pull request's
+  Changelog section.
 - Experiments state exact hardware and software versions, label results
   `evidence:hardware` or `evidence:replay`, and update the hardware inventory.
 - No recordings, participant data or model weights in Git, issues or releases.

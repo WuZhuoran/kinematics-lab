@@ -17,9 +17,12 @@ skill adds the checks to make along the way.
    Close or move every open issue. Releases stay at `0.x` until the
    `CameraSource`, `FramePacket` and session formats are stable.
 
-2. **Create `release/vX.Y.Z` from `origin/main`,** and update
-   [CHANGELOG.md](../../../CHANGELOG.md), [CITATION.cff](../../../CITATION.cff)
-   and the [hardware inventory](../../../docs/hardware.md) as RELEASING.md
+2. **Create `release/vX.Y.Z` from `origin/main`,** collect the pull requests'
+   Changelog sections with `python scripts/collect_changelog.py` into
+   [CHANGELOG.md](../../../CHANGELOG.md), writing entries by hand for any
+   pull request it reports, and update
+   [CITATION.cff](../../../CITATION.cff) and the
+   [hardware inventory](../../../docs/hardware.md) as RELEASING.md
    describes. Validate the citation with `cffconvert --validate`.
 
 3. **Write the release notes from the changelog section** in three groups:
