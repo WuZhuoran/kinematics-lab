@@ -12,7 +12,7 @@ revisit the reasoning instead of rediscovering it.
 | [0004](0004-allow-ultralytics-yolo-pose.md) | Allow Ultralytics YOLO-pose as a candidate model | Accepted |
 | [0005](0005-track-delivery-on-github.md) | Track delivery with milestones, sub-issues and a project board | Accepted |
 | [0006](0006-use-python-3-14.md) | Use Python 3.14 as the main Python version | Accepted |
-| [0007](0007-host-monotonic-frame-contract.md) | Define the frame contract around the host monotonic clock | Proposed |
+| [0007](0007-host-monotonic-frame-contract.md) | Define the frame contract around the host monotonic clock | Accepted |
 
 Proposed decisions `ADR-001` … `ADR-008` in the
 [architecture specification](../specs/05-architecture.md#10-architecture-decision-records-adrs)

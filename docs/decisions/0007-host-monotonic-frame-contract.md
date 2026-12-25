@@ -1,6 +1,6 @@
 # 0007: Define the frame contract around the host monotonic clock
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-19
 
 ## Context
