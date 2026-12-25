@@ -11,7 +11,7 @@ Sources were checked in December 2026. Licences can change: re-check before rele
 | 2D pose (Phase 1) | **RTMPose via `rtmlib`**, Halpe-26 body-with-feet model | YOLO11/YOLO26-pose (co-candidate, see [decision 0004](../decisions/0004-allow-ultralytics-yolo-pose.md)), RTMO (one-stage, multi-person), RTMW / ViTPose (offline pre-labelling), MediaPipe (CPU floor) | `rtmlib` runs RTMPose/DWPose/RTMO/RTMW/ViTPose without mmcv/mmpose; needs numpy, OpenCV, onnxruntime; optional TensorRT; Apache-2.0 |
 | Single-camera angles | Own implementation, cross-checked with **Sports2D** | — | Sports2D computes 2D joint/segment angles from video; valid only when motion lies in the sagittal or frontal plane |
 | Multi-view 3D (Phase 3) | Own OpenCV triangulation (live) + **Pose2Sim** (offline reference) | FreeMoCap (AGPL), OpenCap core | Pose2Sim: calibration, pose, motion-based sync, person association, weighted triangulation, filtering, OpenSim IK; BSD-3; local |
-| Monocular 3D | Offline exploration only: GVHMR, SAM 3D Body | MotionBERT, MotionAGFormer (2D→3D lifting) | Not metric; never used as coaching ground truth |
+| Monocular 3D | Near-real-time candidates on the Orin Nano: FMPose3D and MotionAGFormer-XS (2D→3D lifting), InstantHMR (mesh), BodyPose3DNet ([07](07-3d-pose-options.md)) | Offline: SAM 3D Body, GVHMR, MotionBERT | Not metric; never used as coaching ground truth |
 | Coaching logic | Phase state machines + DTW vs instructor references | Learned proficiency models later | Explainable feedback first |
 
 **Key model decision:** COCO-17 has no foot keypoints. Kicks need foot trajectory, so use **Halpe-26 (body + feet)** or 133-keypoint whole-body models.
@@ -46,6 +46,9 @@ file: 63 FPS. Another benchmark: YOLO11n detection on Orin Nano Super, TensorRT 
 | SAM 3D Body | Nov 2025 | Full-body mesh incl. feet/hands (MHR) | Promptable with 2D keypoints/masks; gated weights | SAM Licence |
 | SAM-Body4D | Dec 2025 | Temporally consistent 3DB on video | Training-free | Check repo |
 | OpenCap Monocular | Mar 2026 | OpenSim kinematics + kinetics | 4.8° MAE rotational DOF (walking, squat, sit-to-stand) | PolyForm Noncommercial |
+
+The [3D and 6D pose options](07-3d-pose-options.md) page adds 2025–2026 models (FMPose3D, InstantHMR,
+SAM3DBody-cpp, BodyPose3DNet, RTMW3D) and their model-only latency measured on the Orin Nano Super.
 
 **Use in this project:** offline visualisation and hypothesis generation only. Fast kicks are outside the validated
 task range, depth is ambiguous, and outputs are not metric. Store as `monocular_estimate`, never as `metric_3d`.
