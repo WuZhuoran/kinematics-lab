@@ -27,13 +27,13 @@ between. The movement accuracy score is the weighted mean of the metric scores.
 
 | Metric | Weight | 100 % at or below | 0 % at or above |
 | --- | --- | --- | --- |
-| Joint-angle path | 40 % | 5? | 30? |
-| Key positions | 30 % | 5? | 30? |
+| Joint-angle path | 40 % | 5° | 30° |
+| Key positions | 30 % | 5° | 30° |
 | Phase timing | 15 % | 3 percentage points | 20 percentage points |
 | Foot path | 15 % | 0.05 leg lengths | 0.40 leg lengths |
 
 The weights, tolerances and limits live in a versioned scoring profile per movement.
-[Architecture ?5.7](../specs/05-architecture.md#57-reference-comparison-result-phase-4-proposed)
+[Architecture §5.7](../specs/05-architecture.md#57-reference-comparison-result-phase-4-proposed)
 defines each metric.
 
 ## Consequences
