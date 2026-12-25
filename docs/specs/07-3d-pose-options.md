@@ -97,6 +97,27 @@ of network time per frame, at most about 37 FPS before pre- and
 post-processing. SAM 3D Body can't exceed about 4 FPS on this board, because
 its backbone alone takes 238 ms.
 
+### Visual check on a replay clip
+
+Status: Verified on replay on the Jetson Orin Nano Super, 2026-12-24
+([#79](https://github.com/WuZhuoran/kinematics-lab/issues/79)). No accuracy
+reference was used; the rendered videos stay local because they show the clip.
+
+FMPose3D, MotionAGFormer-XS, InstantHMR `medium-commercial-fit1` and RTMW3D-x
+ran on 410 frames around four kicks of the single-person poomsae test clip.
+The lifters used the stored RTMPose-m Halpe-26 keypoints.
+
+- **Lifters inherit 2D errors.** In one kick, RTMPose put the standing leg's
+  knee and ankle on the kicking leg, and both lifters lost the standing leg.
+  InstantHMR and RTMW3D read the image and placed both legs.
+- **Side-on kicks are ambiguous.** In another kick, InstantHMR labelled the
+  kicking leg left and placed the foot about 0.8 m closer to the camera, while
+  the other three labelled it right and kept it near the image plane.
+- **Use InstantHMR's fit graphs.** Without the in-graph kinematic fit, the
+  projected mesh missed the raised leg; with `fit1` it followed it.
+- MotionAGFormer-XS showed less knee extension than FMPose3D at a kick peak,
+  probably from its 27-frame window.
+
 ## 3. Candidates
 
 **Rating:** *realtime* means 25 FPS or more is plausible for the whole
@@ -197,9 +218,9 @@ Git, are:
    measure the complete pipeline's FPS, with and without the lifter. Try
    FMPose3D and MotionAGFormer-XS. Decide whether FMPose3D's CC BY-NC-ND
    weights are acceptable before using it beyond research.
-2. **InstantHMR next.** Run `medium-commercial` (or `nano` for research) on
-   YOLOX-tiny boxes. It is the only fast candidate that keeps toes and heels
-   in 3D.
+2. **InstantHMR next.** Run `medium-commercial-fit1` (or `nano-fit1` for
+   research) on YOLOX-tiny boxes. It is the only fast candidate that keeps
+   toes and heels in 3D, and it doesn't depend on the 2D model's mistakes.
 3. **Check against a reference.** Compare knee and hip angles from each
    candidate with the image-plane angles and, in Phase 3, with triangulated
    angles. Until then, label them as estimates in the viewer.
