@@ -1,0 +1,16 @@
+{
+  "name": "yolo11s-pose",
+  "version": "8.4.0",
+  "task": "2d-pose",
+  "source_url": "https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo11s-pose.pt",
+  "license": "AGPL-3.0-only",
+  "license_url": "https://github.com/ultralytics/ultralytics/blob/main/LICENSE",
+  "sha256": "1060bda4a27012060eca246f9b2adeea22eabb045a1e58f8d229be29b7ebc2ba",
+  "file_name": "yolo11s-pose.pt",
+  "keypoint_format": "COCO-17",
+  "input_size": [
+    640,
+    640
+  ],
+  "notes": "Pretrained by Ultralytics on COCO-Pose 2017 (annotations CC BY 4.0; images under Flickr terms). Not fine-tuned on project data. No foot keypoints. AGPL-3.0 is allowed for Phases 0-2 by decision 0004; revisit before distributing weights or a hosted service. Version is the ultralytics/assets release tag."
+}
