@@ -27,5 +27,8 @@ released yet; see [RELEASING.md](RELEASING.md).
 - Feature or task issue form and label-based release note categories.
 - `kinematics_lab` package skeleton with the `kinlab` command, a `uv` lockfile
   for Python 3.14, and a CI workflow that runs ruff, mypy and pytest.
+- `FramePacket` and `CameraSource` frame contract with frame-ID gap detection
+  and a reusable conformance test suite, and a decision record for host
+  monotonic timestamps.
 
 [Unreleased]: https://github.com/WuZhuoran/kinematics-lab/commits/main

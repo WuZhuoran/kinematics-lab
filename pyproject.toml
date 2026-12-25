@@ -6,7 +6,9 @@ readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.14"
-dependencies = []
+dependencies = [
+    "numpy>=2.3",
+]
 
 [project.scripts]
 kinlab = "kinematics_lab.cli:main"
@@ -41,6 +43,7 @@ packages = ["kinematics_lab"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 addopts = ["--strict-markers", "--import-mode=importlib"]
 markers = [
     "hardware: needs a Jetson GPU or a real camera; skipped in CI",

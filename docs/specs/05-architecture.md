@@ -84,7 +84,7 @@ docs/             this document set
 
 - The recorder runs in a **separate process** (multiprocessing with shared-memory frame buffers) to avoid GIL contention with inference.
 - LiveQueue default size: 2 frames (provisional) → favours freshness.
-- Offline `analyze` mode reads `FileReplaySource` with LiveQueue replaced by a blocking queue (no drops).
+- Offline `analyze` mode reads `VideoFileSource` with LiveQueue replaced by a blocking queue (no drops).
 
 ## 5. Interfaces and data contracts
 
@@ -112,14 +112,14 @@ class FramePacket:
 class CameraSource(Protocol):
     camera_id: str
     def open(self, settings: CameraSettings) -> CameraInfo: ...   # returns applied (read-back) settings
-    def read(self, timeout_s: float = 1.0) -> FramePacket | None: ...  # None = timeout; raises CaptureError on fatal
+    def read(self, timeout_s: float = 1.0) -> FramePacket | None: ...  # None = timeout; EndOfStream when a file ends; CaptureError on fatal
     def close(self) -> None: ...
     def stats(self) -> CaptureStats: ...   # frames, device drops, incomplete frames, reconnects
 ```
 
 | Implementation | Transport | Frame ID source | Notes |
 |---|---|---|---|
-| `FileReplaySource` | Local files | Original recorded IDs | Optional real-time pacing using original timestamps |
+| `VideoFileSource` | Local files | Original recorded IDs; frame index for plain videos | Optional real-time pacing using original timestamps |
 | `NiclaSource` | Wi-Fi (as provided by official OpenMV streaming example) | Host counter + optional counter embedded by Nicla script | Reconnect with logged gap |
 | `SpinnakerSource` | PySpin USB3/GigE | Device `FrameID` + host counter | Read-back of ExposureTime, Gain, BalanceRatio, AcquisitionFrameRate, TriggerMode |
 
