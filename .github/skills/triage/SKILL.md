@@ -21,6 +21,9 @@ description: Triage new Kinematics Lab issues and discussions by finding duplica
 4. **Decide where it belongs.**
    - A question or an idea without agreed scope: convert it to a discussion
      (**Convert to discussion** in the issue sidebar).
+   - A choice between concrete options that needs the maintainer: make sure it
+     follows the Decision form, with `status:needs-decision`, as in the
+     `request-decision` skill.
    - A discussion that has reached agreed scope: open an issue with the
      `start-issue` skill and link the discussion.
 

@@ -24,13 +24,16 @@ become numbered records here once accepted.
 
 Copy the format below into `NNNN-short-title.md` with the next number and add
 it to the table. Propose it in a pull request. To change a decision, add a new
-record and mark the old one `Superseded by NNNN`.
+record and mark the old one `Superseded by NNNN`. When the maintainer made the
+decision in a [Decision issue](../development/collaboration.md#decisions), the
+record is `Accepted`, links that issue and closes it.
 
 ```markdown
 # NNNN: Title
 
 - Status: Proposed | Accepted | Superseded by NNNN
 - Date: YYYY-MM-DD
+- Decided in: #NNN (when a Decision issue settled it)
 
 ## Context
 
