@@ -46,6 +46,30 @@ an angle panel; `kinlab view` takes the same arguments without `--out` and
 opens a window where space plays or pauses, `a` and `d` step one frame and `q`
 quits.
 
+### Count front kicks
+
+Status: Verified on replay of motion-capture kicks
+([#39](https://github.com/WuZhuoran/kinematics-lab/issues/39)). This does not
+verify video of real kicks.
+
+Film the kicks from the side. Then find them in the analysed clip,
+or in a recorded session with `kinlab segment <session directory> --view side`:
+
+```sh
+D=~/kinlab/sessions/clip/derived/file-01; M=yolo11n-pose-8.4.0@torch-cpu
+uv run kinlab segment --view side \
+  --poses $D/pose2d__$M.parquet --angles $D/angles__$M.parquet
+```
+
+It prints the start, chamber, peak and end frame of each kick and writes
+`repetitions__$M.json` next to the angles. Pass that file to `kinlab view` with
+`--repetitions` to jump between key frames with `n` and `p`. If a frame is
+wrong, correct it; the automatic value is kept:
+
+```sh
+uv run kinlab correct $D/repetitions__$M.json --rep 2 --start 118
+```
+
 ## Run on the Jetson
 
 Status: Verified on replay on the Jetson Orin Nano Super, JetPack 7.2.2,
@@ -99,9 +123,9 @@ troubleshooting.
 
 ## From poses to feedback
 
-Status: Proposed. Repetition segmentation
-([#39](https://github.com/WuZhuoran/kinematics-lab/issues/39)) and session
-comparison ([#40](https://github.com/WuZhuoran/kinematics-lab/issues/40)) are
+Status: Proposed, except step 1, which works for front kicks
+([#39](https://github.com/WuZhuoran/kinematics-lab/issues/39)). Session
+comparison ([#40](https://github.com/WuZhuoran/kinematics-lab/issues/40)) is
 planned for Phase 1. Scoring against a reference video
 ([#94](https://github.com/WuZhuoran/kinematics-lab/issues/94)) and showing how
 to improve ([#95](https://github.com/WuZhuoran/kinematics-lab/issues/95)) are

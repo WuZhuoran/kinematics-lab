@@ -13,6 +13,7 @@ from kinematics_lab.capture.session_source import RecordedSessionSource
 from kinematics_lab.recording.manifest import Movement, SessionManifest
 from kinematics_lab.recording.session import SessionPlan, record_session
 from kinematics_lab.storage.pose_store import read_pose2d
+from kinematics_lab.viewer.frames import SessionFrames
 from tests.support.conformance import assert_camera_source_conforms
 from tests.support.fakes import FakeCameraSource, FakePoseEstimator
 from tests.support.sessions import write_register
@@ -49,6 +50,13 @@ def test_replay_reports_the_drops_of_the_recording(tmp_path):
 
     [event] = source.stats().drop_events
     assert list(event.missing_frame_ids) == [3, 4]
+
+
+def test_the_viewer_finds_a_frame_by_id_when_earlier_frames_were_dropped(tmp_path):
+    frames = SessionFrames(record_fake_session(tmp_path) / "raw" / "fake-01")
+
+    assert frames.read(frames.index_of(5)).frame_id == 5
+    assert frames.read(frames.index_of(3)).frame_id == 5  # dropped: the next frame
 
 
 def test_replay_can_keep_the_original_pace(tmp_path):

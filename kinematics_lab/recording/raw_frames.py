@@ -157,6 +157,11 @@ class RawFrameReader:
         return len(self._rows)
 
     @property
+    def frame_ids(self) -> list[int]:
+        """Original ID of every frame, increasing."""
+        return [row["frame_id"] for row in self._rows]
+
+    @property
     def timestamps_ns(self) -> list[int]:
         """Capture time of every frame."""
         return [row["timestamp_ns"] for row in self._rows]

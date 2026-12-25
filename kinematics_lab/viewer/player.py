@@ -1,17 +1,19 @@
-"""Replay a video or session with its stored poses and angles, frame by frame (SRS-VIEW-001..003).
+"""Replay a video or session with its stored results, frame by frame (SRS-VIEW-001..003).
 
 Poses and angles are looked up by the displayed frame's identity, never by
 position, and the stored timestamp must match the decoded frame's timestamp.
 """
 
 import logging
-from dataclasses import dataclass
+from collections.abc import Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Self
 
 import cv2
 import numpy as np
 
+from kinematics_lab.analysis.repetitions import KEY_FRAME_NAMES, Repetition
 from kinematics_lab.capture.base import FramePacket
 from kinematics_lab.geometry.angles import ANGLE_NAMES, AngleValue
 from kinematics_lab.pose.base import FrameKey, PoseFrame
@@ -44,6 +46,7 @@ class SessionData:
     smoothed: dict[FrameKey, list[AngleValue]]
     series_t_s: np.ndarray
     series: dict[str, np.ndarray]
+    repetitions: Sequence[Repetition] = field(default_factory=tuple)
 
     @classmethod
     def load(cls, poses_path: Path, angles_path: Path) -> Self:
@@ -142,7 +145,10 @@ def render_video(frames: Frames, data: SessionData, out: Path, min_score: float)
 
 
 def play(frames: Frames, data: SessionData, min_score: float) -> None:
-    """Open a window: space plays or pauses, `a`/`d` step one frame, `q` quits."""
+    """Open a window: space plays or pauses, `a`/`d` step one frame, `q` quits.
+
+    `p` and `n` jump to the previous and next start, chamber, peak or end of a repetition.
+    """
     delay_ms = max(1, round(1000 / frames.fps))
     index, playing = 0, False
     try:
@@ -159,6 +165,10 @@ def play(frames: Frames, data: SessionData, min_score: float) -> None:
                 playing = not playing
             elif pressed == ord("a"):
                 index, playing = max(0, index - 1), False
+            elif pressed in (ord("p"), ord("n")):
+                forward = pressed == ord("n")
+                target = jump_target(data.repetitions, packet.frame_id, forward=forward)
+                index, playing = frames.index_of(target), False
             elif pressed == ord("d") or playing:
                 index = min(len(frames) - 1, index + 1)
     finally:
@@ -169,6 +179,24 @@ def render_packet(packet: FramePacket, data: SessionData, min_score: float) -> n
     """Return `render_frame` for a frame, looked up by the identity it carries."""
     key = (packet.session_id, packet.camera_id, packet.frame_id)
     return render_frame(packet.image, key, packet.timestamp_ns, data, min_score)
+
+
+def jump_target(repetitions: Sequence[Repetition], frame_id: int, *, forward: bool) -> int:
+    """The nearest key frame after or before `frame_id`, or `frame_id` if there is none."""
+    key_frames = {getattr(r.key_frames, name) for r in repetitions for name in KEY_FRAME_NAMES}
+    if forward:
+        return min((f for f in key_frames if f > frame_id), default=frame_id)
+    return max((f for f in key_frames if f < frame_id), default=frame_id)
+
+
+def repetition_label(repetitions: Sequence[Repetition], frame_id: int) -> str:
+    """Describe where `frame_id` lies, for example `rep 2/5 R peak`; empty between them."""
+    for number, rep in enumerate(repetitions, start=1):
+        frames = rep.key_frames
+        if frames.start <= frame_id <= frames.end:
+            names = [name for name in KEY_FRAME_NAMES if getattr(frames, name) == frame_id]
+            return " ".join([f"rep {number}/{len(repetitions)} {rep.side}", *names])
+    return ""
 
 
 def _angle_panel(height: int, data: SessionData, key: FrameKey, now_s: float) -> np.ndarray:
@@ -185,6 +213,7 @@ def _angle_panel(height: int, data: SessionData, key: FrameKey, now_s: float) ->
         else:
             label = f"{name:<15} {angle.value_deg:6.1f}"
         _text(panel, label, (12, y), 0.5, _COLOURS[name])
+    _text(panel, repetition_label(data.repetitions, key[2]), (270, 28), 0.5)
     _plot(panel, data, now_s, top=60 + 4 * 26 + 10)
     return panel
 

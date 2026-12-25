@@ -5,6 +5,7 @@ import cv2
 import numpy as np
 import pytest
 
+from kinematics_lab.analysis.repetitions import KeyFrames, Repetition
 from kinematics_lab.capture.base import FramePacket
 from kinematics_lab.geometry.angles import compute_angles
 from kinematics_lab.pose.base import FrameKey, PersonPose, PoseFrame
@@ -13,8 +14,10 @@ from kinematics_lab.viewer.player import (
     PANEL_WIDTH,
     FrameMismatchError,
     SessionData,
+    jump_target,
     render_frame,
     render_video,
+    repetition_label,
 )
 from tests.support.skeletons import side_view_person
 
@@ -126,3 +129,20 @@ def test_rendered_video_has_one_output_frame_per_input_frame(tmp_path: Path) -> 
     assert int(capture.get(cv2.CAP_PROP_FRAME_COUNT)) == 3
     assert int(capture.get(cv2.CAP_PROP_FRAME_WIDTH)) == 600 + PANEL_WIDTH
     capture.release()
+
+
+def test_jumps_visit_every_key_frame_and_prefer_corrected_ones() -> None:
+    reps = [
+        Repetition("R", KeyFrames(10, 20, 30, 40), 95, 110, 5),
+        Repetition("L", KeyFrames(50, 60, 70, 80), 95, 110, 5, corrected=KeyFrames(52, 60, 70, 80)),
+    ]
+
+    visited = [0]
+    while (target := jump_target(reps, visited[-1], forward=True)) != visited[-1]:
+        visited.append(target)
+
+    assert visited == [0, 10, 20, 30, 40, 52, 60, 70, 80]
+    assert jump_target(reps, 52, forward=False) == 40
+    assert jump_target(reps, 5, forward=False) == 5
+    assert repetition_label(reps, 70) == "rep 2/2 L peak"
+    assert repetition_label(reps, 45) == ""

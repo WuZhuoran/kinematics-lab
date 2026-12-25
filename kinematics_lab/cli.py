@@ -20,6 +20,7 @@ from kinematics_lab import __version__
 from kinematics_lab.analysis.framing import DEFAULT_MARGIN, check_framing
 from kinematics_lab.analysis.live import LiveAnalysis
 from kinematics_lab.analysis.offline import AnalyzedFrame, OfflineRunStats, analyze_offline
+from kinematics_lab.analysis.repetitions import KEY_FRAME_NAMES, Repetition
 from kinematics_lab.capture.base import (
     CameraSettings,
     CameraSource,
@@ -49,6 +50,13 @@ from kinematics_lab.recording.transcode import transcode
 from kinematics_lab.storage import session_layout
 from kinematics_lab.storage.consent import ConsentError
 from kinematics_lab.storage.pose_store import export_csv, read_pose2d, write_angles, write_pose2d
+from kinematics_lab.storage.repetition_store import (
+    VIEWS,
+    correct_repetition,
+    read_repetitions,
+    segment_files,
+    write_repetitions,
+)
 from kinematics_lab.storage.retention import audit_log_path, check_retention, delete_session
 from kinematics_lab.tracking.subject_selector import SubjectSelector
 from kinematics_lab.viewer.frames import Frames, SessionFrames, VideoFrames
@@ -146,6 +154,30 @@ def build_parser() -> argparse.ArgumentParser:
     analyze.add_argument("--csv", action="store_true", help="also export the tables as CSV")
     analyze.set_defaults(handler=run_analyze)
 
+    segment = commands.add_parser(
+        "segment", help="find the front kicks in an analysed video or session"
+    )
+    segment.add_argument(
+        "session", type=Path, nargs="?", help="session directory; uses its latest offline run"
+    )
+    segment.add_argument("--camera-id", help="camera of the session, if it has several")
+    segment.add_argument("--poses", type=Path, help="pose2d Parquet file, instead of a session")
+    segment.add_argument("--angles", type=Path, help="angles Parquet file, instead of a session")
+    segment.add_argument(
+        "--view",
+        required=True,
+        choices=VIEWS,
+        help="where the camera stood; kicks are only measured reliably from the side",
+    )
+    segment.set_defaults(handler=run_segment)
+
+    correct = commands.add_parser("correct", help="correct the key frames of one repetition")
+    correct.add_argument("repetitions", type=Path, help="repetitions JSON file")
+    correct.add_argument("--rep", type=int, required=True, help="repetition number, from 1")
+    for key_frame in KEY_FRAME_NAMES:
+        correct.add_argument(f"--{key_frame}", type=int, help=f"frame ID of the {key_frame}")
+    correct.set_defaults(handler=run_correct)
+
     for name, help_text, handler in (
         ("view", "step through a video or session with stored skeletons and angles", run_view),
         ("render", "write a video with stored skeletons and an angle panel", run_render),
@@ -159,6 +191,7 @@ def build_parser() -> argparse.ArgumentParser:
         )
         command.add_argument("--angles", type=Path, help="angles Parquet file, as for --poses")
         command.add_argument("--camera-id", help="camera of the session, if it has several")
+        command.add_argument("--repetitions", type=Path, help="repetitions JSON file")
         command.add_argument(
             "--min-score", type=float, default=0.3, help="minimum keypoint confidence to draw"
         )
@@ -613,6 +646,55 @@ def write_outputs(
     return written
 
 
+def run_segment(args: argparse.Namespace) -> int:
+    """Find front kicks and write them next to the angles file."""
+    if args.session is not None:
+        manifest = SessionManifest.load(session_layout.manifest_path(args.session))
+        camera_id = find_camera(manifest, args.camera_id).camera_id
+        poses, angles = latest_results(args.session, manifest, camera_id)
+    elif args.poses is not None and args.angles is not None:
+        poses, angles = args.poses, args.angles
+    else:
+        raise SystemExit("give a session directory, or both --poses and --angles")
+    data = segment_files(poses, angles, args.view)
+    path = angles.with_name(f"repetitions__{data.model_id}.json")
+    write_repetitions(path, data)
+    print(f"{data.session_id}: {len(data.repetitions)} front kicks   [2D image plane]")
+    for number, rep in enumerate(data.repetitions, start=1):
+        print(describe_repetition(number, rep))
+    print(f"wrote {path}")
+    return 0
+
+
+def run_correct(args: argparse.Namespace) -> int:
+    """Store corrected key frames for one repetition next to the automatic ones."""
+    changes = {
+        name: getattr(args, name) for name in KEY_FRAME_NAMES if getattr(args, name) is not None
+    }
+    rep = correct_repetition(args.repetitions, args.rep, changes)
+    print(describe_repetition(args.rep, rep))
+    return 0
+
+
+def describe_repetition(number: int, rep: Repetition) -> str:
+    """One line with a repetition's key frames and peak angles."""
+    frames = rep.key_frames
+    return (
+        f"{number} {rep.side}  start {frames.start}, chamber {frames.chamber}, "
+        f"peak {frames.peak}, end {frames.end}  max hip {rep.max_hip_flexion_deg:.0f}°, "
+        f"knee {rep.chamber_knee_flexion_deg:.0f}° at chamber, "
+        f"{rep.peak_knee_flexion_deg:.0f}° at peak" + ("  (corrected)" if rep.corrected else "")
+    )
+
+
+def load_session_data(poses: Path, angles: Path, repetitions: Path | None) -> SessionData:
+    """Read stored results and, if there is a file for them, the repetitions."""
+    data = SessionData.load(poses, angles)
+    if repetitions is not None:
+        data.repetitions = read_repetitions(repetitions).repetitions
+    return data
+
+
 def run_view(args: argparse.Namespace) -> int:
     """Open the interactive replay viewer."""
     with stored_replay(args) as (frames, data):
@@ -680,11 +762,11 @@ def stored_replay(args: argparse.Namespace) -> Iterator[tuple[Frames, SessionDat
         if poses is None:
             poses, angles = latest_results(args.input, manifest, camera_id)
         raw = session_layout.raw_dir(args.input, camera_id)
-        yield SessionFrames(raw), SessionData.load(poses, angles)
+        yield SessionFrames(raw), load_session_data(poses, angles, args.repetitions)
         return
     if args.poses is None:
         raise SystemExit("a video needs --poses and --angles")
-    data = SessionData.load(args.poses, args.angles)
+    data = load_session_data(args.poses, args.angles, args.repetitions)
     with VideoFrames(args.input, *identity(data)) as frames:
         yield frames, data
 
