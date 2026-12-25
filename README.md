@@ -70,6 +70,16 @@ wrong, correct it; the automatic value is kept:
 uv run kinlab correct $D/repetitions__$M.json --rep 2 --start 118
 ```
 
+To see what changed between two sessions, compare their repetitions files:
+
+```sh
+uv run kinlab compare before.json after.json --out ~/kinlab/curves.png
+```
+
+It prints the mean and spread of peak, range and duration for each session, and
+draws the hip and knee curves of every kick on a 0–100 % time axis
+([#40](https://github.com/WuZhuoran/kinematics-lab/issues/40)).
+
 ## Run on the Jetson
 
 Status: Verified on replay on the Jetson Orin Nano Super, JetPack 7.2.2,
@@ -123,10 +133,9 @@ troubleshooting.
 
 ## From poses to feedback
 
-Status: Proposed, except step 1, which works for front kicks
-([#39](https://github.com/WuZhuoran/kinematics-lab/issues/39)). Session
-comparison ([#40](https://github.com/WuZhuoran/kinematics-lab/issues/40)) is
-planned for Phase 1. Scoring against a reference video
+Status: Proposed, except finding front kicks
+([#39](https://github.com/WuZhuoran/kinematics-lab/issues/39)) and comparing two
+sessions ([#40](https://github.com/WuZhuoran/kinematics-lab/issues/40)). Scoring against a reference video
 ([#94](https://github.com/WuZhuoran/kinematics-lab/issues/94)) and showing how
 to improve ([#95](https://github.com/WuZhuoran/kinematics-lab/issues/95)) are
 planned for Phase 4; instructor-approved rules follow in Phase 5.
