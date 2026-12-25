@@ -3,10 +3,10 @@ revision = 5
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.15' and sys_platform == 'win32'",
-    "python_full_version < '3.15' and sys_platform == 'win32'",
     "python_full_version >= '3.15' and sys_platform != 'darwin' and sys_platform != 'win32'",
-    "python_full_version < '3.15' and sys_platform != 'darwin' and sys_platform != 'win32'",
     "python_full_version >= '3.15' and sys_platform == 'darwin'",
+    "python_full_version < '3.15' and sys_platform == 'win32'",
+    "python_full_version < '3.15' and sys_platform != 'darwin' and sys_platform != 'win32'",
     "python_full_version < '3.15' and sys_platform == 'darwin'",
 ]
 
@@ -438,10 +438,10 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "numpy", specifier = ">=2.3" },
+    { name = "numpy", specifier = ">=1.26" },
     { name = "onnxruntime", marker = "extra == 'rtmpose'", specifier = ">=1.23" },
-    { name = "opencv-python", specifier = ">=4.12" },
-    { name = "pyarrow", specifier = ">=22" },
+    { name = "opencv-python", specifier = ">=4.10" },
+    { name = "pyarrow", specifier = ">=19" },
     { name = "rtmlib", marker = "extra == 'rtmpose'", specifier = ">=0.0.16" },
     { name = "ultralytics", marker = "extra == 'yolo'", specifier = ">=8.3" },
 ]

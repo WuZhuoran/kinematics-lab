@@ -1,0 +1,7 @@
+# Only the files the Jetson image copies; keeps recordings, models and caches out of the build.
+*
+!pyproject.toml
+!README.md
+!LICENSE
+!kinematics_lab/
+**/__pycache__
