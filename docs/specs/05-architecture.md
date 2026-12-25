@@ -263,21 +263,35 @@ scores and hints.
 
 ### 6.1 `manifest.json` (example)
 
+Schema version 0.1, written by `kinematics_lab/recording/manifest.py`:
+
 ```json
 {
-  "schema_version": "0.1",
-  "session_id": "2027-02-20T10-15-03Z_tkd-frontkick_s001",
-  "created_utc": "2027-02-20T10:15:03Z",
-  "consent": {"consent_id": "C-0007", "subject_is_minor": false, "uses": ["recording", "analysis"]},
+  "session_id": "2027-02-20T10-15-03Z_taekwondo-front_kick",
+  "created_utc": "2027-02-20T10:15:03+00:00",
+  "status": "complete",
+  "consent": {"consent_id": "C-0007", "subject_is_minor": false, "uses": ["recording", "analysis"],
+              "guardian_consent_id": null, "school_consent_id": null},
   "retention_until": "2028-02-20",
   "movement": {"discipline": "taekwondo", "label": "front_kick", "planned_reps": 5},
-  "software": {"kinematics_lab": "0.3.0", "git_commit": "abc1234", "jetpack": "6.2.x"},
-  "cameras": [{"camera_id": "nicla-01", "model": "Arduino Nicla Vision", "settings_profile": "nicla_default",
-               "applied_settings": {}, "calibration_id": null}],
+  "software": {"kinematics_lab": "0.3.0", "git_commit": "abc1234", "l4t": "R39.2.2"},
+  "cameras": [{"camera_id": "nicla-01", "model": "Arduino Nicla Vision", "width": 640, "height": 480,
+               "frame_rate": 17.3, "pixel_format": "BGR8", "applied_settings": {},
+               "settings_profile": null, "calibration_id": null, "frames": 178, "dropped_frames": 2,
+               "incomplete_frames": 2, "reconnects": 0, "missing_frame_ids": [41, 90]}],
+  "stop_reason": "duration",
   "files": [{"path": "raw/nicla-01/frames.parquet", "sha256": "…"}],
-  "runs": [{"run_id": "r001", "model_id": "rtmpose-m-halpe26@onnx-trt-fp16", "mode": "offline"}]
+  "runs": [{"run_id": "20270220T102000Z", "model_id": "rtmpose-m-halpe26-4d3e73dd@tensorrt-cuda",
+            "manifest": "rtmpose-m-halpe26-4d3e73dd", "mode": "offline"}],
+  "schema_version": "0.1"
 }
 ```
+
+- `status` is `recording` while frames arrive, then `complete` or `failed`. A manifest that still says `recording`
+  belongs to a session that was cut short.
+- `runs[].manifest` is the model registry entry the run used. `l4t` is the Jetson Linux release; it identifies the
+  JetPack version. Unknown values are null.
+- The manifest holds consent IDs, never names.
 
 ### 6.2 Parquet schemas
 
