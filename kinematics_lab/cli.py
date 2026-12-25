@@ -5,6 +5,8 @@ import itertools
 import json
 import logging
 import os
+import signal
+import threading
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
@@ -16,6 +18,7 @@ from kinematics_lab import __version__
 from kinematics_lab.analysis.offline import AnalyzedFrame, OfflineRunStats, analyze_offline
 from kinematics_lab.capture.base import (
     CameraSettings,
+    CameraSource,
     CaptureError,
     host_monotonic_ns,
     iter_frames,
@@ -26,7 +29,12 @@ from kinematics_lab.capture.nicla_source import SUPPORTED_SIZES, NiclaSource
 from kinematics_lab.geometry.angles import ANGLE_NAMES, CONVENTION_VERSION
 from kinematics_lab.pose.loader import create_estimator
 from kinematics_lab.pose.registry import load_registry
+from kinematics_lab.recording.disk_space import DiskSpaceError
+from kinematics_lab.recording.manifest import Movement, new_session_id
+from kinematics_lab.recording.session import SessionPlan, record_session
+from kinematics_lab.recording.transcode import transcode
 from kinematics_lab.storage import session_layout
+from kinematics_lab.storage.consent import ConsentError
 from kinematics_lab.storage.pose_store import export_csv, write_angles, write_pose2d
 from kinematics_lab.storage.retention import audit_log_path, check_retention, delete_session
 from kinematics_lab.tracking.subject_selector import SubjectSelector
@@ -53,24 +61,37 @@ def build_parser() -> argparse.ArgumentParser:
     nicla = commands.add_parser(
         "nicla", help="stream from a Nicla Vision on USB and report frame rate and drops"
     )
-    nicla.add_argument(
-        "--port",
-        type=Path,
-        default=default_nicla_port(),
-        help="serial port of the Nicla (default: $KINLAB_NICLA_PORT, else the first "
-        "/dev/serial/by-id/usb-Arduino_Nicla_Vision* link, else /dev/ttyACM0)",
-    )
+    add_nicla_arguments(nicla)
     nicla.add_argument("--camera-id", default="nicla-01", help="camera name for the frames")
     nicla.add_argument("--session-id", default="nicla-check", help="session name for the frames")
-    nicla.add_argument(
-        "--size", choices=[f"{w}x{h}" for w, h in SUPPORTED_SIZES], default="640x480"
-    )
-    nicla.add_argument("--quality", type=int, default=50, help="JPEG quality on the Nicla, 1-100")
     nicla.add_argument(
         "--seconds", type=float, default=10.0, help="how long to stream; Ctrl+C stops early"
     )
     nicla.add_argument("--snapshot", type=Path, help="save the last frame to this image file")
     nicla.set_defaults(handler=run_nicla)
+
+    record = commands.add_parser(
+        "record", help="record a session with its frame identities and manifest"
+    )
+    record.add_argument(
+        "--camera", choices=["nicla", "file"], default="nicla", help="where frames come from"
+    )
+    record.add_argument("--video", type=Path, help="video to record from with --camera file")
+    record.add_argument("--camera-id", help="camera name; defaults to nicla-01 or file-01")
+    add_nicla_arguments(record)
+    record.add_argument(
+        "--data-root", type=Path, required=True, help="directory with consent/ and sessions/"
+    )
+    record.add_argument(
+        "--consent-id", required=True, help="ID in consent/consent_register.csv, e.g. C-0007"
+    )
+    record.add_argument("--discipline", default="taekwondo", help="e.g. taekwondo or dance")
+    record.add_argument("--label", required=True, help="movement, e.g. front_kick")
+    record.add_argument("--planned-reps", type=int, help="repetitions the subject will perform")
+    record.add_argument(
+        "--seconds", type=float, default=600.0, help="longest recording; Ctrl+C stops early"
+    )
+    record.set_defaults(handler=run_record)
 
     overlay = commands.add_parser("overlay", help="draw estimated skeletons on a video file")
     overlay.add_argument("video", type=Path, help="video file to read")
@@ -116,6 +137,21 @@ def build_parser() -> argparse.ArgumentParser:
     )
     retention.set_defaults(handler=run_retention)
     return parser
+
+
+def add_nicla_arguments(parser: argparse.ArgumentParser) -> None:
+    """Add the options of the Nicla Vision."""
+    parser.add_argument(
+        "--port",
+        type=Path,
+        default=default_nicla_port(),
+        help="serial port of the Nicla (default: $KINLAB_NICLA_PORT, else the first "
+        "/dev/serial/by-id/usb-Arduino_Nicla_Vision* link, else /dev/ttyACM0)",
+    )
+    parser.add_argument(
+        "--size", choices=[f"{w}x{h}" for w, h in SUPPORTED_SIZES], default="640x480"
+    )
+    parser.add_argument("--quality", type=int, default=50, help="JPEG quality on the Nicla, 1-100")
 
 
 def default_nicla_port() -> Path:
@@ -217,6 +253,56 @@ def run_nicla(args: argparse.Namespace) -> int:
             raise CaptureError(f"could not write {args.snapshot}")
         print(f"wrote frame {last.frame_id} to {args.snapshot}")
     return 0
+
+
+def run_record(args: argparse.Namespace) -> int:
+    """Record a session, make its MP4 and print what was stored."""
+    movement = Movement(args.discipline, args.label, args.planned_reps)
+    session_id = new_session_id(movement, datetime.now(UTC))
+    plan = SessionPlan(args.data_root, session_id, args.consent_id, movement, args.seconds)
+    source, settings = create_source(args, session_id)
+    stop = threading.Event()
+    for signal_number in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(signal_number, lambda *_: stop.set())
+    try:
+        session = record_session(source, settings, plan, stop=stop)
+    except (ConsentError, DiskSpaceError, CaptureError) as error:
+        print(f"not recorded: {error}")
+        return 1
+    camera, stored = session.manifest.cameras[0], session.recorder
+    print(f"{session.manifest.status} ({session.manifest.stop_reason}): {session.directory}")
+    print(
+        f"frames: {camera.frames} received, {stored.frames} stored, {camera.dropped_frames} "
+        f"dropped by the camera, {camera.reconnects} reconnects"
+    )
+    print(
+        f"recording buffer: at most {stored.max_depth} of {stored.buffer_frames} frames, "
+        f"{stored.overrun_alarms} overrun alarms"
+    )
+    if stored.frames >= 2:
+        raw = session_layout.raw_dir(session.directory, camera.camera_id)
+        video = session_layout.video_path(args.data_root, session_id, camera.camera_id)
+        print(f"wrote {transcode(raw, video)} frames to {video}")
+    return 0 if session.manifest.status == "complete" else 1
+
+
+def create_source(args: argparse.Namespace, session_id: str) -> tuple[CameraSource, CameraSettings]:
+    """Build the source that `kinlab record` was asked to use, and its settings."""
+    if args.camera == "file":
+        if args.video is None:
+            raise SystemExit("kinlab record: --camera file needs --video")
+        file_source = VideoFileSource(
+            args.video, camera_id=args.camera_id or "file-01", session_id=session_id, realtime=True
+        )
+        return file_source, CameraSettings()
+    width, height = (int(value) for value in args.size.split("x"))
+    nicla = NiclaSource(
+        args.port,
+        camera_id=args.camera_id or "nicla-01",
+        session_id=session_id,
+        jpeg_quality=args.quality,
+    )
+    return nicla, CameraSettings(width=width, height=height)
 
 
 def run_overlay(args: argparse.Namespace) -> int:

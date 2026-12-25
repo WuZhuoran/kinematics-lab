@@ -57,12 +57,12 @@
 ```text
 kinematics_lab/
   capture/        base.py (CameraSource, FramePacket), file_source.py, nicla_source.py, spinnaker_source.py
-  recording/      dispatcher.py, recorder.py, manifest.py, transcode.py
+  recording/      session.py (capture loop, fan-out), recorder.py, raw_frames.py, live_queue.py, manifest.py, disk_space.py, transcode.py
   pose/           base.py (PoseEstimator, PoseFrame), rtmlib_backend.py, yolo_backend.py, registry.py, benchmark.py
   tracking/       subject_selector.py
   geometry/       conventions.py, angles.py, filters.py
   analysis/       repetitions.py, comparison.py, dtw.py (experimental)
-  storage/        schemas.py, pose_store.py, session_layout.py, retention.py
+  storage/        schemas.py, pose_store.py, session_layout.py, consent.py, retention.py
   viewer/         player.py (OpenCV/Qt), overlay.py
   monitoring/     health.py, metrics.py
   config/         defaults.yaml, camera_profiles/*.yaml
@@ -251,7 +251,7 @@ scores and hints.
   consent/deletions.jsonl             (audit log of deleted sessions)
   sessions/<session_id>/
     manifest.json
-    raw/<camera_id>/frames/…          (raw/lossless images or chunked container)
+    raw/<camera_id>/chunk-000000.raw  (uncompressed frames, decision 0011)
     raw/<camera_id>/frames.parquet    (frame metadata)
     derived/<camera_id>/video.mp4     (post-session transcode, for viewing)
     derived/<camera_id>/pose2d__<model_id>.parquet
@@ -298,7 +298,7 @@ Schema version 0.1, written by `kinematics_lab/recording/manifest.py`:
 
 | File | Key columns | Other columns |
 |---|---|---|
-| `frames.parquet` | session_id, camera_id, frame_id | timestamp_ns, timestamp_source, device_frame_id, device_timestamp_ns, exposure_us, gain_db, drop_before (int), file_ref |
+| `frames.parquet` | session_id, camera_id, frame_id | timestamp_ns, timestamp_source, device_frame_id, device_timestamp_ns, exposure_us, gain_db, drop_before (int), file_ref, byte_offset, height, width, channels, pixel_format |
 | `pose2d__*.parquet` | session_id, camera_id, frame_id, track_id, keypoint | x_px, y_px, score, model_id, inference_ms, discarded_live (bool) |
 | `angles__*.parquet` | session_id, camera_id, frame_id, track_id, angle | value_deg, valid, reason, space, convention_version, smoothed (bool) |
 
@@ -378,9 +378,9 @@ Implementation notes for `angles-v0.1` (`kinematics_lab/geometry/angles.py`):
 |---|---|---|---|
 | ADR-001 | RTMPose via `rtmlib` and Ultralytics YOLO-pose are co-candidates; BM-01 selects the default | RTMPose: Halpe-26 foot keypoints, ONNX/TensorRT without mmcv. YOLO: fast TensorRT export on Jetson, COCO-17 unless retrained with feet | Proposed (licence constraint lifted by [decision 0004](../decisions/0004-allow-ultralytics-yolo-pose.md)) |
 | ADR-002 | Default skeleton Halpe-26 | Foot keypoints needed for kicks | Proposed |
-| ADR-003 | Capture to raw/lossless, transcode to MP4 after session | Avoid CPU encoder bottleneck on Orin Nano; preserve original | Proposed – verify in Phase 0 |
+| ADR-003 | Capture to raw/lossless, transcode to MP4 after session | Avoid CPU encoder bottleneck on Orin Nano; preserve original | Settled in [decision 0011](../decisions/0011-raw-frames-in-chunk-files.md) |
 | ADR-004 | Host `CLOCK_MONOTONIC` as primary timestamp; device timestamps stored too | One clock across sources; Phase 3 sync analysis | Proposed |
-| ADR-005 | Recorder in separate process | Avoid GIL contention, isolate failures | Proposed |
+| ADR-005 | Recorder in separate process | Avoid GIL contention, isolate failures | Settled in [decision 0011](../decisions/0011-raw-frames-in-chunk-files.md) |
 | ADR-006 | Parquet for poses/angles, JSON for manifest/results | Columnar, typed, joinable by frame identity | Accepted (from plan) |
 | ADR-007 | CLI + OpenCV/Qt viewer in Phases 1–2; web dashboard deferred | Fastest path to traceable demo | Proposed |
 | ADR-008 | Pose2Sim used as offline reference for Phase 3, not as runtime dependency | Independent check of own triangulation | Proposed |

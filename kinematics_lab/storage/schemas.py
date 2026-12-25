@@ -12,6 +12,29 @@ SUBJECT_TRACK_ID = 0
 
 _META = {b"schema_version": SCHEMA_VERSION.encode()}
 
+FRAMES = pa.schema(
+    [
+        pa.field("session_id", pa.string(), nullable=False),
+        pa.field("camera_id", pa.string(), nullable=False),
+        pa.field("frame_id", pa.int64(), nullable=False),
+        pa.field("timestamp_ns", pa.int64(), nullable=False),
+        pa.field("timestamp_source", pa.string(), nullable=False),
+        pa.field("device_frame_id", pa.int64()),
+        pa.field("device_timestamp_ns", pa.int64()),
+        pa.field("exposure_us", pa.float64()),
+        pa.field("gain_db", pa.float64()),
+        pa.field("drop_before", pa.int64(), nullable=False),
+        pa.field("file_ref", pa.string(), nullable=False),
+        pa.field("byte_offset", pa.int64(), nullable=False),
+        pa.field("height", pa.int32(), nullable=False),
+        pa.field("width", pa.int32(), nullable=False),
+        pa.field("channels", pa.int32(), nullable=False),
+        pa.field("pixel_format", pa.string(), nullable=False),
+    ],
+    metadata=_META,
+)
+"""One row per recorded frame. `drop_before` counts the frame IDs missing before it."""
+
 POSE2D = pa.schema(
     [
         pa.field("session_id", pa.string(), nullable=False),

@@ -15,6 +15,7 @@ revisit the reasoning instead of rediscovering it.
 | [0007](0007-host-monotonic-frame-contract.md) | Define the frame contract around the host monotonic clock | Accepted |
 | [0008](0008-jetpack-7-python-3-12-container.md) | Run on JetPack 7.2 with Python 3.12 in NVIDIA's PyTorch container | Proposed |
 | [0009](0009-changelog-in-pull-requests-and-restacking.md) | Keep dependent pull requests free of merge conflicts | Proposed |
+| [0011](0011-raw-frames-in-chunk-files.md) | Record raw frames in chunk files and transcode afterwards | Proposed |
 
 Proposed decisions `ADR-001` … `ADR-008` in the
 [architecture specification](../specs/05-architecture.md#10-architecture-decision-records-adrs)
