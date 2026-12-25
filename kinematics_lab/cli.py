@@ -28,6 +28,7 @@ from kinematics_lab.pose.loader import create_estimator
 from kinematics_lab.pose.registry import load_registry
 from kinematics_lab.storage import session_layout
 from kinematics_lab.storage.pose_store import export_csv, write_angles, write_pose2d
+from kinematics_lab.storage.retention import audit_log_path, check_retention, delete_session
 from kinematics_lab.tracking.subject_selector import SubjectSelector
 from kinematics_lab.viewer.overlay import draw_pose_frame
 from kinematics_lab.viewer.player import SessionData, play, render_video
@@ -105,6 +106,15 @@ def build_parser() -> argparse.ArgumentParser:
         if name == "render":
             command.add_argument("--out", type=Path, required=True, help="MP4 file to write")
         command.set_defaults(handler=handler)
+
+    retention = commands.add_parser(
+        "retention", help="list sessions past their retention date, and delete them"
+    )
+    retention.add_argument("--data-root", type=Path, required=True, help="directory with sessions/")
+    retention.add_argument(
+        "--delete", action="store_true", help="delete the listed sessions; this can't be undone"
+    )
+    retention.set_defaults(handler=run_retention)
     return parser
 
 
@@ -353,9 +363,28 @@ def run_render(args: argparse.Namespace) -> int:
     return 0
 
 
+def run_retention(args: argparse.Namespace) -> int:
+    """List expired sessions and, with `--delete`, delete them."""
+    now = datetime.now(UTC)
+    report = check_retention(args.data_root, now.date())
+    for directory, manifest in report.expired:
+        if args.delete:
+            delete_session(args.data_root, directory, manifest, now)
+        action = "deleted" if args.delete else "expired"
+        print(f"{action} {directory.name}: retention date {manifest.retention_until}")
+    print(f"{len(report.expired)} expired, {len(report.without_date)} without a retention date")
+    for directory in report.without_date:
+        print(f"no retention date: {directory.name}")
+    if args.delete and report.expired:
+        print(f"deletions are recorded in {audit_log_path(args.data_root)}")
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the `kinlab` command and return its exit status."""
     args = build_parser().parse_args(argv)
+    # Session data shows people: files 0640 and directories 0750 at most (SRS-DATA-007).
+    os.umask(0o027)
     logging.basicConfig(
         level=logging.DEBUG if args.verbose else logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
