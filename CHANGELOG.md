@@ -32,5 +32,8 @@ released yet; see [RELEASING.md](RELEASING.md).
   monotonic timestamps.
 - `VideoFileSource` replays video files through the capture path with
   optional real-time pacing; `kinlab replay` summarises a file's frames.
+- `PoseEstimator`, `PoseFrame` and `PersonPose` contract, named `coco17` and
+  `halpe26` skeletons, and a model registry that validates manifests and
+  checks weights against their SHA-256.
 
 [Unreleased]: https://github.com/WuZhuoran/kinematics-lab/commits/main
