@@ -43,5 +43,8 @@ released yet; see [RELEASING.md](RELEASING.md).
 - Image-plane hip and knee flexion (`angles-v0.1`) with validity flags and
   reason codes, One-Euro smoothing that keeps raw values, and a reserved 3D
   joint record.
+- Offline analysis that runs every frame through pose estimation, main-subject
+  selection and angles, marks inference errors `pose_failed` and continues;
+  `kinlab analyze` prints a per-angle summary.
 
 [Unreleased]: https://github.com/WuZhuoran/kinematics-lab/commits/main
