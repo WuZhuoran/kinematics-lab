@@ -1,3 +1,4 @@
+import itertools
 from pathlib import Path
 
 import pyarrow.csv as pa_csv
@@ -6,6 +7,7 @@ import pytest
 
 from kinematics_lab.analysis.offline import AnalyzedFrame, OfflineRunStats, analyze_offline
 from kinematics_lab.capture.base import CameraSettings, FramePacket, opened
+from kinematics_lab.geometry.angles import compute_angles
 from kinematics_lab.pose.base import PoseFrame
 from kinematics_lab.storage import schemas
 from kinematics_lab.storage.pose_store import (
@@ -121,3 +123,30 @@ def test_csv_export_has_the_parquet_columns_and_values(
     assert exported.column("value_deg").to_pylist() == pytest.approx(
         expected.column("value_deg").to_pylist()
     )
+
+
+def test_smoothed_hip_flexion_stays_continuous_when_the_thigh_passes_vertical(
+    tmp_path: Path,
+) -> None:
+    hip_degrees = range(150, 211, 3)  # past 180°, where raw values wrap to -180°
+    frames = [
+        AnalyzedFrame(
+            "s", "cam", i, i * 33_333_333, None, None, compute_angles(side_view_person(h, 0))
+        )
+        for i, h in enumerate(hip_degrees)
+    ]
+    path = tmp_path / "angles.parquet"
+    write_angles(path, frames)
+
+    raw = read_angles(path, smoothed=False)
+    smoothed = read_angles(path, smoothed=True)
+
+    def hip(table: dict, i: int) -> float:
+        return next(a.value_deg for a in table[("s", "cam", i)] if a.name == "hip_flexion_R")
+
+    raw_values = [hip(raw, i) for i in range(len(frames))]
+    smooth_values = [hip(smoothed, i) for i in range(len(frames))]
+    assert all(-180 < v <= 180 for v in raw_values)
+    assert min(raw_values) < -150  # the raw series does wrap
+    assert max(abs(b - a) for a, b in itertools.pairwise(smooth_values)) < 10
+    assert smooth_values[-1] > 180

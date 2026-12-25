@@ -15,9 +15,9 @@ import pyarrow.csv as pa_csv
 import pyarrow.parquet as pq
 
 from kinematics_lab.analysis.offline import AnalyzedFrame
-from kinematics_lab.geometry.angles import ANGLE_NAMES, AngleValue
+from kinematics_lab.geometry.angles import ANGLE_NAMES, WRAPPING_ANGLES, AngleValue
 from kinematics_lab.geometry.conventions import SKELETONS
-from kinematics_lab.geometry.filters import one_euro
+from kinematics_lab.geometry.filters import one_euro, unwrap_degrees
 from kinematics_lab.pose.base import FrameKey, PersonPose, PoseFrame
 from kinematics_lab.storage import schemas
 
@@ -64,17 +64,19 @@ def write_angles(path: Path, frames: Sequence[AnalyzedFrame]) -> int:
 
     `frames` must be every analysed frame in frame order. Frames without angles
     (no subject or `pose_failed`) get no rows, but they restart the filter, so
-    smoothing never blends values across a gap.
+    smoothing never blends values across a gap. Hip flexion is unwrapped before
+    smoothing, so the smoothed copy stays continuous when the thigh passes ±180°;
+    raw values stay in (-180°, 180°].
     """
     columns: dict[str, list[Any]] = {name: [] for name in schemas.ANGLES.names}
     timestamps = [f.timestamp_ns for f in frames]
     by_name = [{a.name: a for a in f.angles} for f in frames]
-    smoothed = {
-        name: one_euro(
-            timestamps, [angles[name].value_deg if angles else None for angles in by_name]
-        )
-        for name in ANGLE_NAMES
-    }
+    smoothed = {}
+    for name in ANGLE_NAMES:
+        series = [angles[name].value_deg if angles else None for angles in by_name]
+        if name in WRAPPING_ANGLES:
+            series = unwrap_degrees(series)
+        smoothed[name] = one_euro(timestamps, series)
     for i, frame in enumerate(frames):
         if not frame.angles:
             continue

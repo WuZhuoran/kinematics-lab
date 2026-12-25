@@ -48,6 +48,7 @@ released yet; see [RELEASING.md](RELEASING.md).
   `kinlab analyze` prints a per-angle summary.
 - Parquet storage of 2D poses and raw and smoothed angles keyed by frame
   identity, with a schema version, CSV export and a reserved 3D joint schema;
-  `kinlab analyze --data-root` writes them with a run summary.
+  `kinlab analyze --data-root` writes them with a run summary. Smoothed hip
+  flexion is unwrapped, so it stays continuous through ±180°.
 
 [Unreleased]: https://github.com/WuZhuoran/kinematics-lab/commits/main
