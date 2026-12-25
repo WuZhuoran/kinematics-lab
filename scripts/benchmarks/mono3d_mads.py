@@ -28,7 +28,6 @@ import numpy as np
 from common import (
     COCO_BODY,
     RESULTS,
-    image_plane_angles,
     infer_image,
     keypoints,
     load_estimator,
@@ -46,7 +45,17 @@ from mads import (
     sequences,
     undistort,
 )
-from mono3d import COCO_IDX, RTMW3D, FMPose3D, InstantHMR, MotionAGFormer, hips, knees, score
+from mono3d import (
+    COCO_IDX,
+    RTMW3D,
+    FMPose3D,
+    InstantHMR,
+    MotionAGFormer,
+    hips,
+    image_plane_flexion,
+    knees,
+    score,
+)
 
 MODEL = "rtmpose-m-halpe26-4d3e73dd"
 CACHE = RESULTS / "cache" / "mono3d_mads"
@@ -170,20 +179,16 @@ def run_image_models(items: list[tuple[str, str]], methods: list[str], step: int
         gc.collect()
 
 
-def _image_plane(xy: np.ndarray, sc: np.ndarray) -> np.ndarray:
-    """(2, 2) left and right knee and hip flexion in the image plane; NaN if not valid."""
-    points = {n: xy[i] for i, n in enumerate(COCO_BODY) if sc[i] >= MIN_SCORE}
-    a = image_plane_angles(points)
-    get = lambda k: np.nan if a.get(k) is None else abs(a[k])  # noqa: E731
-    return np.array([[get("knee_flexion_L"), get("knee_flexion_R")],
-                     [get("hip_flexion_L"), get("hip_flexion_R")]])  # fmt: skip
-
-
 def evaluate(items: list[tuple[str, str]], methods: list[str], step: int) -> dict:
-    """Score every method on the same frames, per category and over all categories."""
-    stats: dict[str, dict[str, dict[str, list]]] = defaultdict(
-        lambda: defaultdict(lambda: defaultdict(list))
+    """Score every method on the same frames, per category and over all categories.
+
+    Joint offsets are removed per category, over all its sequences and views, as in
+    mads.py; "all" pools the per-category errors.
+    """
+    pairs: dict[str, dict[str, dict[str, list]]] = defaultdict(
+        lambda: defaultdict(lambda: {"pred": [], "gt": []})
     )
+    plane: dict[str, dict[str, list]] = defaultdict(lambda: defaultdict(list))
     for category, seq in items:
         gt_all = load_ground_truth(ROOT / category / f"{category}_{seq}_GT.mat")
         cameras = [load_camera(ROOT / category / f"Calib_Cam{v}.mat") for v in range(3)]
@@ -191,33 +196,29 @@ def evaluate(items: list[tuple[str, str]], methods: list[str], step: int) -> dic
         frames = [t for t in range(0, len(gt_all), step) if not np.isnan(gt_all[t]).any()]
         gt = gt_all[frames][:, GT_ROWS]  # (F, 12, 3) mm
         knee_gt, hip_gt = knees(gt), hips(gt)
-        preds: dict[str, np.ndarray] = {}
-        for name in [m for m in [*LIFTERS, *IMAGE_MODELS] if m in methods]:
-            preds[name] = np.load(CACHE / f"{category}_{seq}_{name}.npz")["joints"][:, frames]
-        xy = d["xy"][:, frames][:, :, COCO_IDX]  # (3, F, 12, 2)
-        w = np.where(
-            d["score"][:, frames][:, :, COCO_IDX] >= MIN_SCORE,
-            d["score"][:, frames][:, :, COCO_IDX],
-            0,
-        )
         has2d = ~np.isnan(d["xy"][:, frames]).any((-1, -2))  # (3, F)
-        groups = [category, "all"]
-        for v in range(3):
-            # Image plane, the package's angle convention on raw (distorted) pixels.
+        for name in [m for m in [*LIFTERS, *IMAGE_MODELS] if m in methods]:
+            p = np.load(CACHE / f"{category}_{seq}_{name}.npz")["joints"][:, frames]
+            for v in range(3):
+                pairs[category][name]["pred"].append(
+                    np.where(has2d[v][:, None, None], p[v], np.nan)
+                )
+                pairs[category][name]["gt"].append(gt)
+        for v in range(3):  # the package's image-plane angles on raw (distorted) pixels
             for i, t in enumerate(frames):
                 if not has2d[v, i]:
                     continue
-                ip = _image_plane(d["xy"][v, t], d["score"][v, t])
-                for g in groups:
-                    stats[g]["image-plane"]["knee_deg"].extend(np.abs(ip[0] - knee_gt[i]))
-                    stats[g]["image-plane"]["hip_deg"].extend(np.abs(ip[1] - hip_gt[i]))
-            for name, p in preds.items():
-                pv = np.where(has2d[v][:, None, None], p[v], np.nan)  # same frames as 2D
-                for key, values in score(pv, gt, align=True).items():
-                    for g in groups:
-                        stats[g][name][key].extend(values)
-                for g in groups:
-                    stats[g][name]["frames"].append(int((~np.isnan(pv).any((-1, -2))).sum()))
+                points = {
+                    n: d["xy"][v, t, j]
+                    for j, n in enumerate(COCO_BODY)
+                    if d["score"][v, t, j] >= MIN_SCORE
+                }
+                ip = image_plane_flexion(points)
+                plane[category]["knee_deg"].extend(np.abs(ip[0] - knee_gt[i]))
+                plane[category]["hip_deg"].extend(np.abs(ip[1] - hip_gt[i]))
+        xy = d["xy"][:, frames][:, :, COCO_IDX]  # (3, F, 12, 2)
+        sc = d["score"][:, frames][:, :, COCO_IDX]
+        w = np.where(sc >= MIN_SCORE, sc, 0.0)
         undist = np.stack(
             [undistort(cameras[v], xy[v].reshape(-1, 2)).reshape(xy[v].shape) for v in range(3)]
         )
@@ -229,18 +230,23 @@ def evaluate(items: list[tuple[str, str]], methods: list[str], step: int) -> dic
             tri = np.stack(
                 [triangulate(P[use], undist[use][:, i], w[use][:, i]) for i in range(len(frames))]
             )
-            for key, values in score(tri, gt, align=False).items():
-                for g in groups:
-                    stats[g][label][key].extend(values)
-        print(f"scored {category} {seq}: {len(frames)} frames", flush=True)
-    out = {}
-    for g, methods_stats in stats.items():
-        out[g] = {}
-        for name, s in methods_stats.items():
-            frames = s.pop("frames", None)
-            out[g][name] = {k: summarize(v) for k, v in s.items()}
-            if frames is not None:
-                out[g][name]["view_frames_scored"] = int(sum(frames))
+            pairs[category][label]["pred"].append(tri)
+            pairs[category][label]["gt"].append(gt)
+        print(f"collected {category} {seq}: {len(frames)} frames", flush=True)
+    out: dict[str, dict] = {}
+    pooled: dict[str, dict[str, list]] = defaultdict(lambda: defaultdict(list))
+    for category in pairs:
+        out[category] = {"image-plane": {k: summarize(v) for k, v in plane[category].items()}}
+        for k, v in plane[category].items():
+            pooled["image-plane"][k].extend(v)
+        for name, pg in pairs[category].items():
+            pred, gt = np.concatenate(pg["pred"]), np.concatenate(pg["gt"])
+            s = score(pred, gt, align=not name.startswith("triangulated"))
+            out[category][name] = {k: summarize(v) for k, v in s.items()}
+            out[category][name]["frames_scored"] = int((~np.isnan(pred).any((-1, -2))).sum())
+            for k, v in s.items():
+                pooled[name][k].extend(v)
+    out["all"] = {name: {k: summarize(v) for k, v in s.items()} for name, s in pooled.items()}
     return out
 
 

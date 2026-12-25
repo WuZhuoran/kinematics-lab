@@ -14,6 +14,7 @@ docs/specs/10-monocular-3d-benchmarks.md lists the commits) and the weights unde
 wrappers, and ``kinematics_lab`` does not depend on them.
 """
 
+import functools
 import importlib.util
 import os
 import sys
@@ -22,7 +23,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from common import WEIGHTS, hip_flexion_3d, knee_flexion, procrustes
+from common import WEIGHTS, hip_flexion_3d, image_plane_angles, knee_flexion, procrustes
 
 SRC = Path(os.environ.get("KINLAB_SRC", "/data/src"))
 CANDIDATES = WEIGHTS / "candidates"
@@ -64,9 +65,14 @@ def coco_to_h36m(xy: np.ndarray, score: np.ndarray) -> tuple[np.ndarray, np.ndar
 
     MotionAGFormer's demo uses the same conversion (both derive from the MHFormer code).
     """
-    pre = _load_file_module("fmpose3d_preprocess", SRC / "FMPose3D/fmpose3d/lib/preprocess.py")
+    pre = _preprocess()
     kp, sc, _ = pre.h36m_coco_format(xy[None].astype(np.float32), score[None].astype(np.float32))
     return kp[0], sc[0]
+
+
+@functools.cache
+def _preprocess() -> types.ModuleType:
+    return _load_file_module("fmpose3d_preprocess", SRC / "FMPose3D/fmpose3d/lib/preprocess.py")
 
 
 def _normalize(xy: np.ndarray, width: int, height: int) -> np.ndarray:
@@ -250,6 +256,21 @@ class RTMW3D:
 
 
 # ----------------------------------------------------------------------------- scoring
+
+
+def image_plane_flexion(points: dict[str, np.ndarray]) -> np.ndarray:
+    """[[knee L, knee R], [hip L, hip R]] image-plane flexion from COCO points; NaN if invalid.
+
+    Uses the package's ``compute_angles`` (angles-v0.1); hip flexion is taken unsigned.
+    """
+    angles = image_plane_angles(points)
+    out = np.full((2, 2), np.nan)
+    for i, joint in enumerate(("knee", "hip")):
+        for j, side in enumerate("LR"):
+            value = angles.get(f"{joint}_flexion_{side}")
+            if value is not None:
+                out[i, j] = abs(value)
+    return out
 
 
 def knees(joints: np.ndarray) -> np.ndarray:
