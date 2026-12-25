@@ -115,6 +115,17 @@ def test_a_session_with_dropped_frames_is_rendered_from_its_latest_run(tmp_path,
     capture.release()
 
 
+def test_the_framing_check_names_the_frames_of_an_analysed_session(tmp_path, fake_model, capsys):
+    session = record_fake_session(tmp_path)
+    analyze(session)
+
+    # In frame N of the 8 x 6 image, all keypoints sit at (N, N); the margin is 0.3 px.
+    status = cli.main(["framing", str(session)])
+
+    assert status == 1
+    assert "nose near the border: 2 frames, first 0, last 6" in capsys.readouterr().out
+
+
 def test_rendering_a_session_that_was_not_analysed_says_what_to_do(tmp_path):
     session = record_fake_session(tmp_path)
 

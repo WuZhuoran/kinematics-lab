@@ -69,7 +69,18 @@ timestamps, so poses and angles can always be traced back to the original image.
      --out /data/sessions/<session>/derived/review.mp4
    ```
 
-5. After each training day, check for sessions past their retention date, and
+5. Check that the whole body stayed in the picture, including a raised foot.
+   Do this with a short trial kick before a long session. The command lists the
+   body parts and frames at the image border:
+
+   ```sh
+   scripts/jetson/kinlab-docker.sh run kinlab framing /data/sessions/<session>
+   ```
+
+   Add `--camera-distance-m` and `--camera-height-m` to `kinlab record` to store
+   where the camera stood.
+
+6. After each training day, check for sessions past their retention date, and
    add `--delete` to remove them:
 
    ```sh

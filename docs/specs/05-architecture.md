@@ -280,7 +280,7 @@ Schema version 0.1, written by `kinematics_lab/recording/manifest.py`:
   "software": {"kinematics_lab": "0.3.0", "git_commit": "abc1234", "l4t": "R39.2.2"},
   "cameras": [{"camera_id": "nicla-01", "model": "Arduino Nicla Vision", "width": 640, "height": 480,
                "frame_rate": 17.3, "pixel_format": "BGR8", "applied_settings": {},
-               "settings_profile": null, "calibration_id": null, "frames": 178, "dropped_frames": 2,
+               "settings_profile": null, "calibration_id": null, "distance_m": 3.5, "height_m": 1.0, "frames": 178, "dropped_frames": 2,
                "incomplete_frames": 2, "reconnects": 0, "missing_frame_ids": [41, 90]}],
   "stop_reason": "duration",
   "files": [{"path": "raw/nicla-01/frames.parquet", "sha256": "…"}],

@@ -54,6 +54,8 @@ class SessionPlan:
     consent_id: str
     movement: Movement
     max_duration_s: float
+    camera_distance_m: float | None = None
+    camera_height_m: float | None = None
 
 
 @dataclass(frozen=True)
@@ -116,7 +118,13 @@ def record_session(
             retention_until=registered.retention_until,
             movement=plan.movement,
             software=SoftwareRecord.current(),
-            cameras=(CameraRecord.from_info(info),),
+            cameras=(
+                replace(
+                    CameraRecord.from_info(info),
+                    distance_m=plan.camera_distance_m,
+                    height_m=plan.camera_height_m,
+                ),
+            ),
         )
         manifest.save(manifest_path)
         logs = session_layout.logs_dir(directory)
