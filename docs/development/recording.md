@@ -60,7 +60,16 @@ timestamps, so poses and angles can always be traced back to the original image.
      --weights-dir /data/models --device cuda:0 --tensorrt
    ```
 
-4. After each training day, check for sessions past their retention date, and
+4. Review the session. `render` writes a video with the skeleton and the
+   angles of the latest offline run. `kinlab view` takes the same session and
+   steps through it in a window, on a computer with a display:
+
+   ```sh
+   scripts/jetson/kinlab-docker.sh run kinlab render /data/sessions/<session> \
+     --out /data/sessions/<session>/derived/review.mp4
+   ```
+
+5. After each training day, check for sessions past their retention date, and
    add `--delete` to remove them:
 
    ```sh

@@ -63,7 +63,7 @@ kinematics_lab/
   geometry/       conventions.py, angles.py, filters.py
   analysis/       repetitions.py, comparison.py, dtw.py (experimental)
   storage/        schemas.py, pose_store.py, session_layout.py, consent.py, retention.py
-  viewer/         player.py (OpenCV/Qt), overlay.py
+  viewer/         frames.py, player.py (OpenCV/Qt), overlay.py
   monitoring/     health.py, performance.py, session_log.py
   config/         defaults.yaml, camera_profiles/*.yaml
   cli.py          kinlab record | replay | analyze | view | compare | benchmark | health | retention

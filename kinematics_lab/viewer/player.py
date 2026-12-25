@@ -1,11 +1,10 @@
-"""Replay a video with its stored poses and angles, frame by frame (SRS-VIEW-001..003).
+"""Replay a video or session with its stored poses and angles, frame by frame (SRS-VIEW-001..003).
 
 Poses and angles are looked up by the displayed frame's identity, never by
 position, and the stored timestamp must match the decoded frame's timestamp.
 """
 
 import logging
-from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Self
@@ -13,9 +12,11 @@ from typing import Self
 import cv2
 import numpy as np
 
+from kinematics_lab.capture.base import FramePacket
 from kinematics_lab.geometry.angles import ANGLE_NAMES, AngleValue
 from kinematics_lab.pose.base import FrameKey, PoseFrame
 from kinematics_lab.storage.pose_store import read_angles, read_pose2d
+from kinematics_lab.viewer.frames import Frames
 from kinematics_lab.viewer.overlay import draw_pose_frame
 
 logger = logging.getLogger(__name__)
@@ -84,6 +85,14 @@ class SessionData:
         return cls(poses, angles, smoothed, np.array(times, dtype=np.float64), series)
 
 
+def identity(data: SessionData) -> tuple[str, str]:
+    """Session and camera that the stored results belong to."""
+    identities = {(k[0], k[1]) for k in data.poses}
+    if len(identities) != 1:
+        raise ValueError(f"expected one session and camera in the data, got {sorted(identities)}")
+    return identities.pop()
+
+
 def render_frame(
     image: np.ndarray, key: FrameKey, timestamp_ns: int, data: SessionData, min_score: float
 ) -> np.ndarray:
@@ -107,78 +116,59 @@ def render_frame(
     return np.hstack([canvas, panel])
 
 
-def render_video(video: Path, data: SessionData, out: Path, min_score: float) -> int:
-    """Write the annotated replay of `video` to `out` as MP4; return the frame count."""
-    capture = cv2.VideoCapture(str(video), cv2.CAP_FFMPEG)
-    fps = capture.get(cv2.CAP_PROP_FPS)
-    width = int(capture.get(cv2.CAP_PROP_FRAME_WIDTH)) + PANEL_WIDTH
-    height = int(capture.get(cv2.CAP_PROP_FRAME_HEIGHT))
+def render_video(frames: Frames, data: SessionData, out: Path, min_score: float) -> int:
+    """Write the annotated replay of `frames` to `out` as MP4; return the frame count."""
     out.parent.mkdir(parents=True, exist_ok=True)
-    writer = cv2.VideoWriter(str(out), cv2.VideoWriter.fourcc(*"mp4v"), fps, (width, height))
+    writer = None
     count = 0
     try:
-        for key, timestamp_ns, image in _frames(capture, data):
-            writer.write(render_frame(image, key, timestamp_ns, data, min_score))
+        for index in range(len(frames)):
+            try:
+                packet = frames.read(index)
+            except EOFError:
+                break  # some video headers announce more frames than the file has
+            canvas = render_packet(packet, data, min_score)
+            if writer is None:
+                size = (canvas.shape[1], canvas.shape[0])
+                writer = cv2.VideoWriter(
+                    str(out), cv2.VideoWriter.fourcc(*"mp4v"), frames.fps, size
+                )
+            writer.write(canvas)
             count += 1
     finally:
-        writer.release()
-        capture.release()
+        if writer is not None:
+            writer.release()
     return count
 
 
-def play(video: Path, data: SessionData, min_score: float) -> None:
+def play(frames: Frames, data: SessionData, min_score: float) -> None:
     """Open a window: space plays or pauses, `a`/`d` step one frame, `q` quits."""
-    capture = cv2.VideoCapture(str(video), cv2.CAP_FFMPEG)
-    total = int(capture.get(cv2.CAP_PROP_FRAME_COUNT))
-    delay_ms = max(1, round(1000 / capture.get(cv2.CAP_PROP_FPS)))
-    session_id, camera_id = _identity(data)
-    frame_id, playing = 0, False
-    next_decoded = 0
+    delay_ms = max(1, round(1000 / frames.fps))
+    index, playing = 0, False
     try:
         while True:
-            # Seeking re-decodes from the previous keyframe; only seek when not reading on.
-            if frame_id != next_decoded:
-                capture.set(cv2.CAP_PROP_POS_FRAMES, frame_id)
-            ok, image = capture.read()
-            if not ok:
+            try:
+                packet = frames.read(index)
+            except EOFError:
                 break
-            next_decoded = frame_id + 1
-            timestamp_ns = round(capture.get(cv2.CAP_PROP_POS_MSEC) * 1_000_000)
-            key = (session_id, camera_id, frame_id)
-            cv2.imshow("kinlab view", render_frame(image, key, timestamp_ns, data, min_score))
+            cv2.imshow("kinlab view", render_packet(packet, data, min_score))
             pressed = cv2.waitKey(delay_ms if playing else 0) & 0xFF
             if pressed == ord("q"):
                 break
             if pressed == ord(" "):
                 playing = not playing
             elif pressed == ord("a"):
-                frame_id, playing = max(0, frame_id - 1), False
+                index, playing = max(0, index - 1), False
             elif pressed == ord("d") or playing:
-                frame_id = min(total - 1, frame_id + 1)
+                index = min(len(frames) - 1, index + 1)
     finally:
-        capture.release()
         cv2.destroyAllWindows()
 
 
-def _identity(data: SessionData) -> tuple[str, str]:
-    identities = {(k[0], k[1]) for k in data.poses}
-    if len(identities) != 1:
-        raise ValueError(f"expected one session and camera in the data, got {sorted(identities)}")
-    return identities.pop()
-
-
-def _frames(
-    capture: cv2.VideoCapture, data: SessionData
-) -> Iterator[tuple[FrameKey, int, np.ndarray]]:
-    session_id, camera_id = _identity(data)
-    frame_id = 0
-    while True:
-        ok, image = capture.read()
-        if not ok:
-            return
-        timestamp_ns = round(capture.get(cv2.CAP_PROP_POS_MSEC) * 1_000_000)
-        yield (session_id, camera_id, frame_id), timestamp_ns, image
-        frame_id += 1
+def render_packet(packet: FramePacket, data: SessionData, min_score: float) -> np.ndarray:
+    """Return `render_frame` for a frame, looked up by the identity it carries."""
+    key = (packet.session_id, packet.camera_id, packet.frame_id)
+    return render_frame(packet.image, key, packet.timestamp_ns, data, min_score)
 
 
 def _angle_panel(height: int, data: SessionData, key: FrameKey, now_s: float) -> np.ndarray:

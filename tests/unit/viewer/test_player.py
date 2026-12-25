@@ -5,8 +5,10 @@ import cv2
 import numpy as np
 import pytest
 
+from kinematics_lab.capture.base import FramePacket
 from kinematics_lab.geometry.angles import compute_angles
 from kinematics_lab.pose.base import FrameKey, PersonPose, PoseFrame
+from kinematics_lab.viewer.frames import VideoFrames
 from kinematics_lab.viewer.player import (
     PANEL_WIDTH,
     FrameMismatchError,
@@ -91,6 +93,24 @@ def test_pose_with_a_different_timestamp_than_the_frame_is_rejected() -> None:
         render_frame(black, ("s", "cam", 1), 0, data, min_score=0.3)
 
 
+def test_rendering_ends_with_the_last_frame_when_the_header_announces_more(tmp_path: Path) -> None:
+    class ShortFrames:
+        fps = FPS
+
+        def __len__(self) -> int:
+            return 5
+
+        def read(self, index: int) -> FramePacket:
+            if index == 2:
+                raise EOFError
+            image = np.zeros((600, 600, 3), dtype=np.uint8)
+            return FramePacket(
+                "s", "cam", index, index * FRAME_NS, "replay_original", image, "BGR8"
+            )
+
+    assert render_video(ShortFrames(), session(5), tmp_path / "out.mp4", min_score=0.3) == 2
+
+
 def test_rendered_video_has_one_output_frame_per_input_frame(tmp_path: Path) -> None:
     video = tmp_path / "in.avi"
     writer = cv2.VideoWriter(str(video), cv2.VideoWriter.fourcc(*"MJPG"), FPS, (600, 600))
@@ -98,7 +118,8 @@ def test_rendered_video_has_one_output_frame_per_input_frame(tmp_path: Path) -> 
         writer.write(np.zeros((600, 600, 3), dtype=np.uint8))
     writer.release()
 
-    count = render_video(video, session(3), tmp_path / "out.mp4", min_score=0.3)
+    with VideoFrames(video, "s", "cam") as frames:
+        count = render_video(frames, session(3), tmp_path / "out.mp4", min_score=0.3)
 
     assert count == 3
     capture = cv2.VideoCapture(str(tmp_path / "out.mp4"))
