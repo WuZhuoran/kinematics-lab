@@ -47,9 +47,10 @@ your user in the `docker` group, about 35 GB free for the base image, and
    another directory). It is mounted at `/data`, outside Git:
 
    ```text
-   ~/kinlab/clips/     input videos
-   ~/kinlab/models/    weights named in models/*.json
-   ~/kinlab/sessions/  output of kinlab analyze
+   ~/kinlab/clips/              input videos
+   ~/kinlab/models/             weights named in models/*.json
+   ~/kinlab/models/candidates/  models under evaluation (see models/README.md)
+   ~/kinlab/sessions/           output of kinlab analyze
    ```
 
 3. Run the tests, then the pipeline on the GPU:
