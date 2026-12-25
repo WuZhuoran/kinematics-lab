@@ -36,6 +36,7 @@ MAX_GAP_S = 0.25
 
 type Side = Literal["L", "R"]
 
+SIDE_NAMES: tuple[Side, ...] = ("L", "R")
 KEY_FRAME_NAMES = ("start", "chamber", "peak", "end")
 
 
@@ -112,7 +113,7 @@ def segment_front_kicks(samples: Sequence[AngleSample]) -> list[Repetition]:
     Args:
         samples: Every analysed frame in frame order, with smoothed angles.
     """
-    found = [*_segment_leg(samples, "L"), *_segment_leg(samples, "R")]
+    found = [rep for side in SIDE_NAMES for rep in _segment_leg(samples, side)]
     kept: list[Repetition] = []
     for rep in sorted(found, key=lambda r: -r.max_hip_flexion_deg):
         if all(

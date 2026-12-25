@@ -80,6 +80,31 @@ It prints the mean and spread of peak, range and duration for each session, and
 draws the hip and knee curves of every kick on a 0–100 % time axis
 ([#40](https://github.com/WuZhuoran/kinematics-lab/issues/40)).
 
+### Score against a reference video
+
+Status: Verified on replay of motion-capture kicks
+([#94](https://github.com/WuZhuoran/kinematics-lab/issues/94)). The score is
+experimental: it has not been compared with instructor ratings.
+
+Analyse a video of the right movement and your own attempt with the same model.
+Film both from the same side. Run `kinlab segment` on each, then score the
+attempt:
+
+```sh
+uv run kinlab score reference/repetitions__$M.json attempt/repetitions__$M.json
+```
+
+Each kick gets a movement accuracy score from 0 to 100 %, with a score for the
+joint angles, key positions, phase timing and foot path. The values and frames
+behind them go into `comparison__<run>.json` in the attempt's session. Use
+`--reference-rep 2` to compare with another reference kick, and `--mirror` to
+compare a left kick with a right one.
+
+The score says how closely a kick matches that one reference. It is not a grade.
+
+Use an RTMPose model for kicks. On a stored poomsae clip, RTMPose-s and RTMPose-m
+both found the same five kicks, while YOLO11n lost the raised leg and found none.
+
 ## Run on the Jetson
 
 Status: Verified on replay on the Jetson Orin Nano Super, JetPack 7.2.2,
@@ -133,11 +158,8 @@ troubleshooting.
 
 ## From poses to feedback
 
-Status: Proposed, except finding front kicks
-([#39](https://github.com/WuZhuoran/kinematics-lab/issues/39)) and comparing two
-sessions ([#40](https://github.com/WuZhuoran/kinematics-lab/issues/40)). Scoring against a reference video
-([#94](https://github.com/WuZhuoran/kinematics-lab/issues/94)) and showing how
-to improve ([#95](https://github.com/WuZhuoran/kinematics-lab/issues/95)) are
+Status: Steps 1 to 5 work for front kicks, with experimental tolerances. Showing
+how to improve ([#95](https://github.com/WuZhuoran/kinematics-lab/issues/95)) is
 planned for Phase 4; instructor-approved rules follow in Phase 5.
 
 A recording is judged against a reference, such as the instructor performing

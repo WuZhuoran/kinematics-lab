@@ -80,6 +80,34 @@ def compute_angles(person: PersonPose, min_score: float = DEFAULT_MIN_SCORE) -> 
     return results
 
 
+def facing_direction(person: PersonPose, min_score: float = DEFAULT_MIN_SCORE) -> int | None:
+    """1 if the person faces right in the image, -1 if left, `None` if unknown.
+
+    Uses the same rule as hip flexion: the front is the side of the trunk the nose is on.
+    """
+    try:
+        return 1 if _nose_side(_Points(person, min_score)) < 0 else -1
+    except _Invalid:
+        return None
+
+
+def leg_geometry(
+    person: PersonPose, side: Literal["L", "R"], min_score: float = DEFAULT_MIN_SCORE
+) -> tuple[Point, float] | None:
+    """Ankle position relative to the mid-hip and the hip-knee-ankle length, in pixels.
+
+    `None` if a keypoint is missing or below `min_score`.
+    """
+    points = _Points(person, min_score)
+    name = "left" if side == "L" else "right"
+    try:
+        hips = points.midpoint("left_hip", "right_hip")
+        hip, knee, ankle = (points.get(f"{name}_{joint}") for joint in ("hip", "knee", "ankle"))
+    except _Invalid:
+        return None
+    return (ankle[0] - hips[0], ankle[1] - hips[1]), math.dist(hip, knee) + math.dist(knee, ankle)
+
+
 class _Points:
     def __init__(self, person: PersonPose, min_score: float) -> None:
         self._skeleton = SKELETONS[person.skeleton]
@@ -118,17 +146,26 @@ def _knee_flexion(points: _Points, side: str) -> float:
     return 180.0 - math.degrees(math.acos(max(-1.0, min(1.0, cosine))))
 
 
+def _nose_side(points: _Points) -> float:
+    """Signed offset of the nose from the trunk line; negative on the image's right."""
+    mid_shoulder = points.midpoint("left_shoulder", "right_shoulder")
+    mid_hip = points.midpoint("left_hip", "right_hip")
+    nose = points.get("nose")
+    trunk = _vector(mid_shoulder, mid_hip, "degenerate:trunk")
+    # The nose lies in front of the trunk line in a side view.
+    side = float(trunk[0] * (nose[1] - mid_hip[1]) - trunk[1] * (nose[0] - mid_hip[0]))
+    if abs(side) < 1e-6:
+        raise _Invalid("facing_unknown")
+    return side
+
+
 def _hip_flexion(points: _Points, side: str) -> float:
     mid_shoulder = points.midpoint("left_shoulder", "right_shoulder")
     mid_hip = points.midpoint("left_hip", "right_hip")
     hip, knee = points.get(f"{side}_hip"), points.get(f"{side}_knee")
-    nose = points.get("nose")
     trunk = _vector(mid_shoulder, mid_hip, "degenerate:trunk")
     thigh = _vector(hip, knee, f"degenerate:{side}_hip")
-    # The nose lies in front of the trunk line in a side view.
-    facing = float(trunk[0] * (nose[1] - mid_hip[1]) - trunk[1] * (nose[0] - mid_hip[0]))
-    if abs(facing) < 1e-6:
-        raise _Invalid("facing_unknown")
+    facing = _nose_side(points)
     cross = float(trunk[0] * thigh[1] - trunk[1] * thigh[0])
     signed = math.degrees(math.atan2(cross, float(np.dot(trunk, thigh))))
     value = signed if facing > 0 else -signed

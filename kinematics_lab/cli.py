@@ -66,6 +66,7 @@ from kinematics_lab.storage.repetition_store import (
     write_repetitions,
 )
 from kinematics_lab.storage.retention import audit_log_path, check_retention, delete_session
+from kinematics_lab.storage.score_store import compare_with_reference, write_comparison
 from kinematics_lab.tracking.subject_selector import SubjectSelector
 from kinematics_lab.viewer.curves import draw_curves
 from kinematics_lab.viewer.frames import Frames, SessionFrames, VideoFrames
@@ -192,6 +193,19 @@ def build_parser() -> argparse.ArgumentParser:
     compare.add_argument("second", type=Path, help="repetitions JSON file of the second session")
     compare.add_argument("--out", type=Path, required=True, help="image file for the angle curves")
     compare.set_defaults(handler=run_compare)
+
+    score = commands.add_parser(
+        "score", help="score front kicks against a reference video (experimental)"
+    )
+    score.add_argument("reference", type=Path, help="repetitions JSON file of the reference")
+    score.add_argument("attempt", type=Path, help="repetitions JSON file of the attempt")
+    score.add_argument(
+        "--reference-rep", type=int, default=1, help="reference repetition to compare with"
+    )
+    score.add_argument(
+        "--mirror", action="store_true", help="compare left kicks with a right one, or vice versa"
+    )
+    score.set_defaults(handler=run_score)
 
     for name, help_text, handler in (
         ("view", "step through a video or session with stored skeletons and angles", run_view),
@@ -716,6 +730,29 @@ def run_compare(args: argparse.Namespace) -> int:
     if not cv2.imwrite(str(args.out), image):
         raise OSError(f"could not write {args.out}")
     print(f"wrote {args.out}")
+    return 0
+
+
+def run_score(args: argparse.Namespace) -> int:
+    """Score an attempt against a reference, print the metrics and store the result."""
+    result = compare_with_reference(
+        args.reference, args.attempt, reference_rep=args.reference_rep, mirror=args.mirror
+    )
+    print(f"reference: {result.reference.session_id}, repetition {result.reference_rep}")
+    print(f"attempt:   {result.attempt.session_id}, {len(result.attempt.repetitions)} kicks")
+    if result.reason is not None:
+        print(f"no score: {result.reason}")
+    for rep in result.repetitions:
+        metrics = ", ".join(
+            f"{name} {'-' if m.score is None else f'{m.score:.0f}%'}"
+            for name, m in rep.metrics.items()
+        )
+        verdict = f"no score ({rep.reason})" if rep.score is None else f"{rep.score:5.1f}%"
+        print(f"{rep.repetition} {rep.side}  {verdict}  {metrics}  coverage {rep.coverage:.0%}")
+    if result.score is not None:
+        print(f"movement accuracy score: {result.score:.1f}%")
+    print("experimental, 2D image plane; similarity to this reference, not a grade")
+    print(f"wrote {write_comparison(args.attempt, result, datetime.now(UTC))}")
     return 0
 
 
