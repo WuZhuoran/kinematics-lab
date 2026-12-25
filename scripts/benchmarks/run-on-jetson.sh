@@ -30,6 +30,7 @@ done
   echo "command: $*"
 } >"$out/$name.env.txt"
 
+rm -f "$out/$name.tegrastats.log"  # tegrastats appends to an existing log
 tegrastats --interval 1000 --logfile "$out/$name.tegrastats.log" &
 stats_pid=$!
 start=$(date +%s)
@@ -39,7 +40,9 @@ start=$(date +%s)
   'pip install -q --user c3d openpyxl 2>/dev/null; cd scripts/benchmarks && "$@"' _ "$@" \
   >"$out/$name.log" 2>&1
 code=$?
-kill "$stats_pid" 2>/dev/null
+# tegrastats keeps logging after its parent is killed; stop only this run's logger, not
+# loggers that other tests may have started.
+pkill -f -- "--logfile $out/$name.tegrastats.log"
 wait "$stats_pid" 2>/dev/null
 
 python3 - "$out/$name.tegrastats.log" "$(($(date +%s) - start))" "$code" <<'PY' | tee -a "$out/$name.log"

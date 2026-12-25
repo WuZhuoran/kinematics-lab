@@ -71,15 +71,15 @@ KYOKUSHIN_TECHNIQUES = {
     "S04": "roundhouse high (mawashi-geri jodan)",
     "S05": "spinning back (ushiro-mawashi-geri)",
 }
-KYOKUSHIN_JOINTS = {
-    "left_shoulder": "LSJC",
-    "right_shoulder": "RSJC",
-    "left_hip": "LHJC",
-    "right_hip": "RHJC",
-    "left_knee": "LKJC",
-    "right_knee": "RKJC",
-    "left_ankle": "LAJC",
-    "right_ankle": "RAJC",
+KYOKUSHIN_JOINTS = {  # Plug-in Gait segment points; every file has these, unlike LHJC etc.
+    "left_shoulder": "LHUP",  # humerus proximal = shoulder joint centre
+    "right_shoulder": "RHUP",
+    "left_hip": "LFEP",  # femur proximal = hip joint centre
+    "right_hip": "RFEP",
+    "left_knee": "LFEO",  # femur origin = knee joint centre
+    "right_knee": "RFEO",
+    "left_ankle": "LTIO",  # tibia origin = ankle joint centre
+    "right_ankle": "RTIO",
     "left_toe": "LTOE",
     "right_toe": "RTOE",
 }
@@ -129,7 +129,8 @@ def load_kyokushin(path: Path) -> Trial | None:
 
     with path.open("rb") as handle:
         reader = c3d.Reader(handle)
-        labels = [label.strip() for label in reader.point_labels]
+        # Shield trials prefix labels with the athlete code, for example "B0392:LFHD".
+        labels = [label.strip().split(":")[-1] for label in reader.point_labels]
         frames = np.stack([points for _, points, _ in reader.read_frames()])
         rate = float(reader.point_rate)
     needed = [*KYOKUSHIN_JOINTS.values(), "LFHD", "RFHD", "LKneeAngles", "RKneeAngles"]
