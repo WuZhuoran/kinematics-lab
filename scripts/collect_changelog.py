@@ -52,6 +52,7 @@ class PullRequest:
     number: int
     url: str
     body: str
+    merge_commit: str
 
 
 def parse_changelog(body: str) -> list[Entry]:
@@ -105,32 +106,55 @@ def render(pulls: list[tuple[PullRequest, list[Entry]]]) -> str:
     return "\n\n".join(sections)
 
 
+def not_contained_in(pulls: list[PullRequest], ref: str) -> list[PullRequest]:
+    """Drop the pull requests whose merge commit ``ref`` already contains.
+
+    GitHub can record a merge a second after its commit's timestamp, so a
+    search for pull requests merged after ``ref``'s time can return the one
+    merged at ``ref`` itself.
+    """
+    return [
+        pull
+        for pull in pulls
+        if subprocess.run(
+            ["git", "merge-base", "--is-ancestor", pull.merge_commit, ref], capture_output=True
+        ).returncode
+        != 0
+    ]
+
+
 def _run(*args: str) -> str:
     return subprocess.run(args, capture_output=True, check=True, encoding="utf-8").stdout.strip()
 
 
-def _since(value: str | None) -> datetime:
+def _since(value: str | None) -> tuple[datetime, str | None]:
+    """Return the time to search from and, unless ``value`` is a date, the commit or tag."""
     if value is None:
         try:
             value = _run("git", "describe", "--tags", "--abbrev=0")
         except subprocess.CalledProcessError:
             sys.exit("No release tag yet; pass --since with a commit or an ISO date.")
+    ref: str | None = None
     try:
         moment = datetime.fromisoformat(value)
     except ValueError:
         moment = datetime.fromisoformat(_run("git", "log", "-1", "--format=%cI", value))
-    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
+        ref = value
+    return (moment if moment.tzinfo else moment.replace(tzinfo=UTC)), ref
 
 
 def _merged_since(repo: str | None, since: datetime) -> list[PullRequest]:
     stamp = since.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     command = ["gh", "pr", "list", "--state", "merged", "--base", "main", "--limit", "1000"]
-    command += ["--search", f"merged:>{stamp}", "--json", "number,url,body,mergedAt"]
+    command += ["--search", f"merged:>{stamp}", "--json", "number,url,body,mergedAt,mergeCommit"]
     if repo:
         command += ["--repo", repo]
     data = json.loads(_run(*command))
     data.sort(key=lambda pull: pull["mergedAt"])
-    return [PullRequest(pull["number"], pull["url"], pull["body"]) for pull in data]
+    return [
+        PullRequest(pull["number"], pull["url"], pull["body"], pull["mergeCommit"]["oid"])
+        for pull in data
+    ]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -144,7 +168,9 @@ def main(argv: list[str] | None = None) -> int:
 
     collected: list[tuple[PullRequest, list[Entry]]] = []
     problems: list[str] = []
-    for pull in _merged_since(args.repo, _since(args.since)):
+    since, ref = _since(args.since)
+    pulls = _merged_since(args.repo, since)
+    for pull in not_contained_in(pulls, ref) if ref else pulls:
         try:
             collected.append((pull, parse_changelog(pull.body)))
         except ChangelogError as error:
