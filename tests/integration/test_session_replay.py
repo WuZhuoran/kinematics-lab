@@ -1,0 +1,109 @@
+"""TC-U-004: a recorded session replays with its original identity."""
+
+import json
+
+import numpy as np
+import pytest
+
+from kinematics_lab import cli
+from kinematics_lab.capture.base import CameraSettings, CaptureError, iter_frames, opened
+from kinematics_lab.capture.file_source import Pacer
+from kinematics_lab.capture.session_source import RecordedSessionSource
+from kinematics_lab.recording.manifest import Movement, SessionManifest
+from kinematics_lab.recording.session import SessionPlan, record_session
+from kinematics_lab.storage.pose_store import read_pose2d
+from tests.support.conformance import assert_camera_source_conforms
+from tests.support.fakes import FakeCameraSource, FakePoseEstimator
+from tests.support.sessions import write_register
+
+FRAME_IDS = [0, 1, 2, 5, 6]
+STEP_NS = 40_000_000
+
+
+def record_fake_session(root, uses="recording analysis"):
+    """Record five frames 40 ms apart, with frames 3 and 4 missing."""
+    write_register(root, uses=uses)
+    ticks = iter(range(7_000_000_000, 8_000_000_000, STEP_NS))
+    source = FakeCameraSource(FRAME_IDS, session_id="s1", clock=lambda: next(ticks))
+    plan = SessionPlan(root, "s1", "C-0007", Movement("taekwondo", "kick"), 60.0)
+    return record_session(source, CameraSettings(), plan).directory
+
+
+def test_replay_returns_the_recorded_ids_timestamps_and_pixels(tmp_path):
+    source = RecordedSessionSource(record_fake_session(tmp_path))
+
+    packets = assert_camera_source_conforms(source)
+
+    assert [p.frame_id for p in packets] == FRAME_IDS
+    assert [p.timestamp_ns for p in packets] == [7_000_000_000 + i * STEP_NS for i in range(5)]
+    assert {p.timestamp_source for p in packets} == {"host_monotonic"}
+    assert all(np.array_equal(p.image, np.full((6, 8, 3), p.frame_id)) for p in packets)
+
+
+def test_replay_reports_the_drops_of_the_recording(tmp_path):
+    source = RecordedSessionSource(record_fake_session(tmp_path))
+
+    with opened(source, CameraSettings()):
+        list(iter_frames(source))
+
+    [event] = source.stats().drop_events
+    assert list(event.missing_frame_ids) == [3, 4]
+
+
+def test_replay_can_keep_the_original_pace(tmp_path):
+    waits = []
+    pacer = Pacer(clock=lambda: 0, sleep=waits.append)
+    source = RecordedSessionSource(record_fake_session(tmp_path), pacer=pacer)
+
+    with opened(source, CameraSettings()):
+        list(iter_frames(source))
+
+    assert waits == pytest.approx([0.04, 0.08, 0.12, 0.16])
+
+
+def test_an_unknown_camera_is_rejected_with_the_available_ones(tmp_path):
+    session = record_fake_session(tmp_path)
+
+    with pytest.raises(CaptureError, match="fake-01"):
+        RecordedSessionSource(session, camera_id="flir-01")
+
+
+@pytest.fixture
+def fake_model(monkeypatch, tmp_path):
+    estimator = FakePoseEstimator()
+    monkeypatch.setattr(cli, "create_estimator", lambda *_, **__: estimator)
+    monkeypatch.setattr(
+        cli, "load_registry", lambda _: {estimator.manifest.key: estimator.manifest}
+    )
+    return estimator
+
+
+def analyze(session):
+    return cli.main(["analyze", str(session), "--model", "fake", "--weights-dir", "unused"])
+
+
+def test_analysing_a_session_stores_poses_by_original_frame_id_and_the_run(tmp_path, fake_model):
+    session = record_fake_session(tmp_path)
+
+    status = analyze(session)
+
+    assert status == 0
+    [pose_file] = session.glob("derived/fake-01/pose2d__*.parquet")
+    poses = read_pose2d(pose_file)
+    assert {key: float(pose.persons[0].keypoints_px[0, 0]) for key, (pose, _) in poses.items()} == {
+        ("s1", "fake-01", frame_id): float(frame_id) for frame_id in FRAME_IDS
+    }
+    [run] = SessionManifest.load(session / "manifest.json").runs
+    [results] = session.glob("derived/results__*.json")
+    assert json.loads(results.read_text())["run_id"] == run.run_id
+    assert (run.model_id, run.mode) == (fake_model.model_id, "offline")
+
+
+def test_analysis_is_refused_when_consent_covers_only_recording(tmp_path, fake_model, capsys):
+    session = record_fake_session(tmp_path, uses="recording")
+
+    status = analyze(session)
+
+    assert status == 1
+    assert "consent C-0007 does not cover it" in capsys.readouterr().out
+    assert not list(session.glob("derived/fake-01/*"))

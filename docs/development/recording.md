@@ -35,7 +35,24 @@ timestamps, so poses and angles can always be traced back to the original image.
      --seconds 60
    ```
 
-2. After each training day, check for sessions past their retention date, and
+2. Check the recording. This reads every frame and prints the frame IDs and the
+   drops; add `--realtime` for the original pace:
+
+   ```sh
+   scripts/jetson/kinlab-docker.sh run kinlab replay /data/sessions/<session>
+   ```
+
+3. Estimate poses and angles on every recorded frame. The results go into the
+   session, and the run is added to its manifest. The consent must cover
+   `analysis`:
+
+   ```sh
+   scripts/jetson/kinlab-docker.sh run kinlab analyze /data/sessions/<session> \
+     --model rtmpose-m-halpe26-4d3e73dd --detector yolox-tiny-humanart-6f3252f9 \
+     --weights-dir /data/models --device cuda:0 --tensorrt
+   ```
+
+4. After each training day, check for sessions past their retention date, and
    add `--delete` to remove them:
 
    ```sh

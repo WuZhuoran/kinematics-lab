@@ -22,6 +22,33 @@ from kinematics_lab.capture.base import (
 logger = logging.getLogger(__name__)
 
 
+class Pacer:
+    """Delays replayed frames so they arrive at the pace of their original timestamps.
+
+    Args:
+        clock: Monotonic clock, in nanoseconds.
+        sleep: Sleep function, in seconds.
+    """
+
+    def __init__(
+        self, clock: Clock = host_monotonic_ns, sleep: Callable[[float], None] = time.sleep
+    ) -> None:
+        self._clock = clock
+        self._sleep = sleep
+        self._origin: tuple[int, int] | None = None
+
+    def wait_until_due(self, timestamp_ns: int) -> None:
+        """Wait until as much time has passed since the first frame as when it was recorded."""
+        now = self._clock()
+        if self._origin is None:
+            self._origin = (now, timestamp_ns)
+            return
+        host_origin, media_origin = self._origin
+        delay_ns = (timestamp_ns - media_origin) - (now - host_origin)
+        if delay_ns > 0:
+            self._sleep(delay_ns / 1e9)
+
+
 class VideoFileSource:
     """Reads a video file frame by frame as if it were a camera.
 
@@ -53,13 +80,11 @@ class VideoFileSource:
         self._path = path
         self._session_id = session_id
         self._realtime = realtime
-        self._clock = clock
-        self._sleep = sleep
+        self._pacer = Pacer(clock, sleep)
         self._capture: cv2.VideoCapture | None = None
         self._stats = CaptureStats()
         self._gaps = FrameIdGapDetector(camera_id, self._stats)
         self._next_frame_id = 0
-        self._pace_origin: tuple[int, int] | None = None
 
     def open(self, settings: CameraSettings) -> CameraInfo:
         """Open the file. Capture settings don't apply to files and are ignored."""
@@ -104,7 +129,7 @@ class VideoFileSource:
         self._next_frame_id += 1
         timestamp_ns = round(self._capture.get(cv2.CAP_PROP_POS_MSEC) * 1_000_000)
         if self._realtime:
-            self._wait_until_due(timestamp_ns)
+            self._pacer.wait_until_due(timestamp_ns)
         self._gaps.check(frame_id)
         self._stats.frames += 1
         return FramePacket(
@@ -126,13 +151,3 @@ class VideoFileSource:
     def stats(self) -> CaptureStats:
         """Return the number of frames read so far."""
         return self._stats
-
-    def _wait_until_due(self, timestamp_ns: int) -> None:
-        now = self._clock()
-        if self._pace_origin is None:
-            self._pace_origin = (now, timestamp_ns)
-            return
-        host_origin, media_origin = self._pace_origin
-        delay_ns = (timestamp_ns - media_origin) - (now - host_origin)
-        if delay_ns > 0:
-            self._sleep(delay_ns / 1e9)

@@ -56,7 +56,7 @@
 
 ```text
 kinematics_lab/
-  capture/        base.py (CameraSource, FramePacket), file_source.py, nicla_source.py, spinnaker_source.py
+  capture/        base.py (CameraSource, FramePacket), file_source.py, session_source.py, nicla_source.py, spinnaker_source.py
   recording/      session.py (capture loop, fan-out), recorder.py, raw_frames.py, live_queue.py, manifest.py, disk_space.py, transcode.py
   pose/           base.py (PoseEstimator, PoseFrame), rtmlib_backend.py, yolo_backend.py, registry.py, benchmark.py
   tracking/       subject_selector.py
@@ -119,7 +119,8 @@ class CameraSource(Protocol):
 
 | Implementation | Transport | Frame ID source | Notes |
 |---|---|---|---|
-| `VideoFileSource` | Local files | Original recorded IDs; frame index for plain videos | Optional real-time pacing using original timestamps |
+| `VideoFileSource` | Video files | Frame index | Optional real-time pacing using the container's timestamps |
+| `RecordedSessionSource` | Sessions made by `kinlab record` | Original recorded IDs, with the original drops | Original timestamps, clock name and pixels; optional real-time pacing |
 | `NiclaSource` | USB serial, with `scripts/nicla/main.py` on the board ([#26](https://github.com/WuZhuoran/kinematics-lab/issues/26)); Wi-Fi with the official OpenMV streaming example is evaluated in [#16](https://github.com/WuZhuoran/kinematics-lab/issues/16) | Host counter offset by the frame counter the Nicla script sends | Reconnect with logged gap |
 | `SpinnakerSource` | PySpin USB3/GigE | Device `FrameID` + host counter | Read-back of ExposureTime, Gain, BalanceRatio, AcquisitionFrameRate, TriggerMode |
 
