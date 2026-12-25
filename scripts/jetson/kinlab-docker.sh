@@ -5,6 +5,7 @@
 #   scripts/jetson/kinlab-docker.sh run [command ...]     # default: bash
 #   scripts/jetson/kinlab-docker.sh test                  # pytest -m "not hardware"
 #   KINLAB_TEST_CLIP=/data/clips/clip.mp4 scripts/jetson/kinlab-docker.sh run python -m pytest -m hardware
+#   scripts/jetson/kinlab-docker.sh run kinlab nicla --port /dev/ttyACM0   # Nicla Vision on USB
 #
 # The repository is mounted over the image's editable install, so code changes
 # apply without a rebuild; rebuild after changing dependencies. KINLAB_DATA
@@ -34,12 +35,22 @@ run() {
   local tty=()
   [[ -t 0 && -t 1 ]] && tty=(-it)
   mkdir -p "$data/models" "$data/clips" "$data/sessions"
+  # Pass a connected Nicla Vision's USB serial port through with the port's
+  # group, so the container user can open it. Replugging the board while the
+  # container runs needs a new container.
+  local nicla=() nicla_port="${KINLAB_NICLA_PORT:-}" link port
+  for link in /dev/serial/by-id/usb-Arduino_Nicla_Vision*; do
+    [[ -e "$link" ]] || continue
+    port="$(readlink -f "$link")"
+    nicla+=(--device "$port" --group-add "$(stat -c %g "$port")")
+    nicla_port="${nicla_port:-$port}"
+  done
   # Run as the calling user so files written under $data stay theirs; caches go to /tmp.
   docker run --rm "${tty[@]}" --runtime nvidia \
     --user "$(id -u):$(id -g)" -e HOME=/tmp/kinlab-home -e YOLO_CONFIG_DIR=/tmp/kinlab-home/ultralytics \
     --ipc=host --ulimit memlock=-1 --ulimit stack=67108864 \
-    "${trt[@]}" \
-    -e KINLAB_TEST_CLIP="${KINLAB_TEST_CLIP:-}" \
+    "${trt[@]}" "${nicla[@]}" \
+    -e KINLAB_TEST_CLIP="${KINLAB_TEST_CLIP:-}" -e KINLAB_NICLA_PORT="$nicla_port" \
     -v "$repo:/workspace/kinematics-lab" \
     -v "$data:/data" \
     "$image" "$@"

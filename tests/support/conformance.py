@@ -18,11 +18,14 @@ from kinematics_lab.pose.base import PoseEstimator, PoseFrame
 
 
 def assert_camera_source_conforms(
-    source: CameraSource, settings: CameraSettings | None = None
+    source: CameraSource, settings: CameraSettings | None = None, frame_count: int | None = None
 ) -> list[FramePacket]:
-    """Read a finite source to the end, check the frame contract and return the frames."""
+    """Read a source, check the frame contract and return the frames.
+
+    Reads a finite source to the end, or a live source until `frame_count` frames arrive.
+    """
     with opened(source, settings or CameraSettings()) as info:
-        packets = list(iter_frames(source, timeout_s=0.1))
+        packets = list(itertools.islice(iter_frames(source, timeout_s=0.1), frame_count))
         stats = source.stats()
 
     source.close()  # closing twice must be safe

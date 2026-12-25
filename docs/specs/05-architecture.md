@@ -120,7 +120,7 @@ class CameraSource(Protocol):
 | Implementation | Transport | Frame ID source | Notes |
 |---|---|---|---|
 | `VideoFileSource` | Local files | Original recorded IDs; frame index for plain videos | Optional real-time pacing using original timestamps |
-| `NiclaSource` | Wi-Fi (as provided by official OpenMV streaming example) | Host counter + optional counter embedded by Nicla script | Reconnect with logged gap |
+| `NiclaSource` | USB serial, with `scripts/nicla/main.py` on the board ([#26](https://github.com/WuZhuoran/kinematics-lab/issues/26)); Wi-Fi with the official OpenMV streaming example is evaluated in [#16](https://github.com/WuZhuoran/kinematics-lab/issues/16) | Host counter offset by the frame counter the Nicla script sends | Reconnect with logged gap |
 | `SpinnakerSource` | PySpin USB3/GigE | Device `FrameID` + host counter | Read-back of ExposureTime, Gain, BalanceRatio, AcquisitionFrameRate, TriggerMode |
 
 ### 5.3 `CameraSettings` profile (YAML)

@@ -8,7 +8,8 @@ routine with an instructor's demonstration and see **what changed, and when**.
 and the [delivery plan](docs/delivery-plan.md), which targets Phase 1 by April
 2027 and Phase 2 by June 2027.
 The replay pipeline runs on recorded clips, on a laptop and on the Jetson Orin
-Nano with TensorRT; live cameras come next.
+Nano with TensorRT. The Arduino Nicla Vision streams live frames to the Jetson
+over USB; recording and analysing live sessions come next.
 
 ## The first demo: five front kicks
 
@@ -77,6 +78,24 @@ with TensorRT engines built on the device:
 These are replay results: live capture, latency and long runs are measured in
 later issues. Peak RAM stayed below 3.2 GB and the junction temperature below
 59 °C.
+
+## Stream from the Nicla Vision
+
+Status: Verified on the Jetson Orin Nano Super, JetPack 7.2.2, with a Nicla
+Vision on OpenMV firmware 4.3.3 over USB, 2026-12-24
+([#26](https://github.com/WuZhuoran/kinematics-lab/issues/26)).
+
+Copy [`scripts/nicla/main.py`](scripts/nicla/main.py) to the Nicla's USB drive
+as `main.py`, reset the board, and stream for 10 seconds:
+
+```sh
+scripts/jetson/kinlab-docker.sh run kinlab nicla --seconds 10
+```
+
+The command prints the frame rate, frame intervals and any dropped frames. At
+640 × 480 the Nicla delivers about 18 FPS. The
+[Nicla Vision guide](docs/development/nicla-vision.md) has the full steps and
+troubleshooting.
 
 ## From poses to feedback
 
