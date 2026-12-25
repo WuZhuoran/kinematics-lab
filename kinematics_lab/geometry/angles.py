@@ -18,6 +18,8 @@ from kinematics_lab.pose.base import PersonPose
 CONVENTION_VERSION = "angles-v0.1"
 DEFAULT_MIN_SCORE = 0.3
 ANGLE_NAMES = ("hip_flexion_L", "hip_flexion_R", "knee_flexion_L", "knee_flexion_R")
+WRAPPING_ANGLES = ("hip_flexion_L", "hip_flexion_R")
+"""Angles in (-180°, 180°] that jump by 360° when the limb passes the wrap point."""
 
 type Space = Literal["image_plane", "monocular_estimate", "metric_3d"]
 type Point = tuple[float, float]

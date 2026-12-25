@@ -9,6 +9,7 @@ requires-python = ">=3.14"
 dependencies = [
     "numpy>=2.3",
     "opencv-python>=4.12",
+    "pyarrow>=22",
 ]
 
 [project.scripts]
@@ -57,8 +58,8 @@ strict = true
 packages = ["kinematics_lab"]
 
 [[tool.mypy.overrides]]
-# Optional extras without type information; imported lazily by their backends.
-module = ["ultralytics", "ultralytics.*", "rtmlib", "rtmlib.*"]
+# Packages without type information. The optional extras are imported lazily.
+module = ["ultralytics", "ultralytics.*", "rtmlib", "rtmlib.*", "pyarrow", "pyarrow.*"]
 ignore_missing_imports = true
 follow_imports = "skip"
 

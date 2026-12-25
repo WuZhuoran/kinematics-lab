@@ -2,7 +2,7 @@ import math
 
 import pytest
 
-from kinematics_lab.geometry.filters import one_euro
+from kinematics_lab.geometry.filters import one_euro, unwrap_degrees
 
 FRAME_NS = 33_333_333
 
@@ -48,3 +48,11 @@ def test_a_fast_step_is_followed_within_a_few_frames() -> None:
 def test_non_increasing_timestamps_are_rejected() -> None:
     with pytest.raises(ValueError, match="must increase"):
         one_euro([0, 0], [1.0, 2.0])
+
+
+def test_unwrapping_removes_the_jump_across_plus_minus_180_degrees() -> None:
+    assert unwrap_degrees([170.0, 179.0, -179.0, -170.0]) == [170.0, 179.0, 181.0, 190.0]
+
+
+def test_unwrapping_restarts_after_an_invalid_value() -> None:
+    assert unwrap_degrees([179.0, None, -179.0]) == [179.0, None, -179.0]

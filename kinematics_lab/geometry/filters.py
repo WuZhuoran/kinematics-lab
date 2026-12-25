@@ -58,3 +58,27 @@ def one_euro(
 def _alpha(cutoff_hz: float, dt_s: float) -> float:
     tau = 1.0 / (2 * math.pi * cutoff_hz)
     return 1.0 / (1.0 + tau / dt_s)
+
+
+def unwrap_degrees(values: Sequence[float | None]) -> list[float | None]:
+    """Remove 360° jumps between consecutive values, so a series stays continuous.
+
+    Each step is taken as the shortest turn between neighbours. A `None` value
+    stays `None` and starts a new run, so values on either side of a gap are not
+    linked. Results may leave (-180°, 180°], for example 181° after 179°.
+
+    Args:
+        values: Angles in degrees, `None` where invalid.
+    """
+    unwrapped: list[float | None] = []
+    previous: float | None = None
+    for value in values:
+        if value is None:
+            unwrapped.append(None)
+            previous = None
+            continue
+        if previous is not None:
+            value = previous + (value - previous + 180.0) % 360.0 - 180.0
+        unwrapped.append(value)
+        previous = value
+    return unwrapped
