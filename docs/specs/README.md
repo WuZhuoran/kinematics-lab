@@ -19,6 +19,7 @@ in [docs/decisions](../decisions/README.md).
 | 04 | [Software requirements (SRS)](04-srs.md) | What the software shall do (`SRS-xxx`), traced to URS |
 | 05 | [Architecture and interfaces](05-architecture.md) | Modules, data contracts, interfaces, proposed ADRs |
 | 06 | [Test and validation plan](06-test-plan.md) | Test levels, environments, test cases (`TC-xxx`), acceptance |
+| 07 | [3D and 6D pose options](07-3d-pose-options.md) | Monocular 3D and 6D pose models, with latency measured on the Orin Nano |
 
 ## Traceability chain
 

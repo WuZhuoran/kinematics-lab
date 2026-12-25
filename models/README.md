@@ -91,3 +91,13 @@ suppression asks for the top 8400 candidates, and TensorRT allows at most
 
 Models trained or fine-tuned on participant data must list the datasets and
 consent scope used. See the [data policy](../DATA_POLICY.md).
+
+## Candidate models
+
+Models under evaluation that have no backend yet are kept outside the
+repository, in `candidates/<task>/<name>-<version>/` under the weights
+directory on the Jetson (`~/kinlab/models`). Each folder holds the downloaded
+file and a `source.json` with the URL, licence, SHA-256 and download date. The
+registry doesn't load candidates; add a manifest here when a backend uses one.
+The current 3D pose candidates are listed in
+[3D and 6D pose options](../docs/specs/07-3d-pose-options.md#5-models-on-the-jetson).
