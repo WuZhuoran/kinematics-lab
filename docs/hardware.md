@@ -11,8 +11,8 @@ Status values: **Not verified**, **Verified** (link the issue) or
 
 | Item | Role | Exact model or version | Status | Evidence |
 | --- | --- | --- | --- | --- |
-| NVIDIA Jetson Orin Nano | AI inference and main application | To record | Not verified | |
-| 500 GB SSD | Recordings, datasets and models | To record | Not verified | |
+| NVIDIA Jetson Orin Nano | AI inference and main application | Jetson Orin Nano Super Developer Kit, 8 GB (7.4 GiB usable), 6 CPU cores; fan fitted | Verified | [#10](https://github.com/WuZhuoran/kinematics-lab/issues/10) |
+| 500 GB SSD | Recordings, datasets and models | SanDisk Optimus 5100 500 GB NVMe, root file system (ext4) | Verified | [#10](https://github.com/WuZhuoran/kinematics-lab/issues/10) |
 | Arduino Nicla Vision | First single-camera experiments | To record | Not verified | |
 | Teledyne FLIR camera A | Front view | To record | Not verified | |
 | Teledyne FLIR camera B | Side view | To record | Not verified | |
@@ -26,9 +26,12 @@ Status values: **Not verified**, **Verified** (link the issue) or
 
 | Component | Version | Verified with | Evidence |
 | --- | --- | --- | --- |
-| JetPack | To record | | |
-| CUDA | To record | | |
-| TensorRT | To record | | |
+| JetPack | 7.2.2 (L4T R39.2.2), Ubuntu 24.04.5, kernel 6.8.12-tegra | Jetson Orin Nano Super | [#10](https://github.com/WuZhuoran/kinematics-lab/issues/10) |
+| CUDA | 13.2 (host); 13.0 in the PyTorch container | Jetson Orin Nano Super | [#10](https://github.com/WuZhuoran/kinematics-lab/issues/10) |
+| cuDNN | 9.20.0 (host) | Jetson Orin Nano Super | [#10](https://github.com/WuZhuoran/kinematics-lab/issues/10) |
+| TensorRT | 11.4.1 (host, with Python 3.12 bindings); 10.13.2 in the PyTorch container | Jetson Orin Nano Super | [#10](https://github.com/WuZhuoran/kinematics-lab/issues/10) |
+| Docker and NVIDIA container runtime | Docker 29.10.2, nvidia-container-toolkit 1.19.1, default runtime `nvidia` | Jetson Orin Nano Super | [#10](https://github.com/WuZhuoran/kinematics-lab/issues/10) |
+| PyTorch container | `nvcr.io/nvidia/pytorch:25.08-py3`: Python 3.12.3, PyTorch 2.8.0 (CUDA 13.0), NumPy 1.26.4; its TensorRT 10.13 can't build for SM 8.7, so JetPack's is mounted | Jetson Orin Nano Super, GPU available | [#10](https://github.com/WuZhuoran/kinematics-lab/issues/10) |
 | FLIR Spinnaker SDK | To record | | |
 | OpenMV IDE and Nicla firmware | To record | | |
 

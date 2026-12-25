@@ -6,12 +6,12 @@ Jetson Orin Nano. The exact hardware and software versions are recorded in the
 
 ## Reference platform
 
-| Item | Planned choice |
+| Item | Choice |
 | --- | --- |
-| Board | NVIDIA Jetson Orin Nano Developer Kit |
-| Software | JetPack 6.2.x (Ubuntu 22.04, system Python 3.10) |
-| Python | 3.14 installed by `uv` in the project environment ([decision 0006](../decisions/0006-use-python-3-14.md)) |
-| Inference | A Jetson GPU build of `onnxruntime-gpu` for Python 3.14, or TensorRT engines built on the device; the working option is to be confirmed |
+| Board | NVIDIA Jetson Orin Nano Super Developer Kit (8 GB) |
+| Software | JetPack 7.2.2: L4T R39.2.2, Ubuntu 24.04, CUDA 13.2, TensorRT 11.4.1, system Python 3.12 ([#10](https://github.com/WuZhuoran/kinematics-lab/issues/10)) |
+| Python | 3.12 in the project image built from `nvcr.io/nvidia/pytorch:25.08-py3` ([decision 0008](../decisions/0008-jetpack-7-python-3-12-container.md)) |
+| Inference | The container's PyTorch 2.8 for CUDA 13; TensorRT engines built on the device with JetPack's TensorRT 11.4, mounted into the container |
 | Cameras | Arduino Nicla Vision first, then Teledyne FLIR cameras through Spinnaker |
 | Storage | NVMe SSD for recordings, datasets and models |
 

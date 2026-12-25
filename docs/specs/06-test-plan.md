@@ -24,9 +24,9 @@
 
 | ID | Environment | Use |
 |---|---|---|
-| ENV-CI | GitHub/Azure pipeline, x86 Linux, Python 3.14 | Unit tests, lint, type checks |
+| ENV-CI | GitHub/Azure pipeline, x86 Linux, Python 3.12 and 3.14 | Unit tests, lint, type checks |
 | ENV-DEV | Developer PC (optional NVIDIA GPU) | Fast iteration, offline benchmark pre-runs |
-| ENV-JET | Jetson Orin Nano 8 GB, JetPack 6.2.x, NVMe SSD, active cooling; power mode recorded | Integration, performance |
+| ENV-JET | Jetson Orin Nano 8 GB, JetPack 7.2, NVMe SSD, active cooling; power mode recorded | Integration, performance |
 | ENV-HIL-N | ENV-JET + Nicla Vision on dedicated 2.4 GHz network | Phase 1 HIL |
 | ENV-HIL-F | ENV-JET + FLIR camera + selected lens + (Phase 2) function generator or GPIO pulse source | Phase 2 HIL |
 | ENV-SPACE | Training space with marked floor positions, measured camera distance/height, controlled lighting | Validation |

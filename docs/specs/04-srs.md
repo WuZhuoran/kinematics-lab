@@ -7,8 +7,8 @@ Values marked **(provisional)** are confirmed after Phase 0 measurements and Pha
 
 ## 1. System overview
 
-`kinematics_lab` is a modular Python application running on a Jetson Orin Nano (JetPack 6.2.x, Ubuntu 22.04,
-Python 3.14 per [decision 0006](../decisions/0006-use-python-3-14.md)). It acquires frames from a camera source, records them independently of inference, runs 2D pose
+`kinematics_lab` is a modular Python application running on a Jetson Orin Nano (JetPack 7.2, Ubuntu 24.04,
+Python 3.12 or newer per [decision 0008](../decisions/0008-jetpack-7-python-3-12-container.md)). It acquires frames from a camera source, records them independently of inference, runs 2D pose
 estimation, computes image-plane joint angles, segments repetitions and provides replay and comparison.
 Architecture details: `05-architecture.md`.
 
@@ -111,7 +111,7 @@ Architecture details: `05-architecture.md`.
 
 | ID | Requirement | Trace | Ver. | Phase |
 |---|---|---|---|---|
-| SRS-NFR-001 | Runs offline on Jetson Orin Nano 8 GB, JetPack 6.2.x, Python 3.14 ([decision 0006](../decisions/0006-use-python-3-14.md)). | URS-033 | T | 1 |
+| SRS-NFR-001 | Runs offline on Jetson Orin Nano 8 GB, JetPack 7.2, Python 3.12 in NVIDIA's PyTorch container ([decision 0008](../decisions/0008-jetpack-7-python-3-12-container.md)). | URS-033 | T | 1 |
 | SRS-NFR-002 | Live inference with the selected default model shall achieve ≥ 15 FPS at 640 px input and end-to-end latency p95 ≤ 150 ms on Nicla input (provisional). | URS-030 | T | 1 |
 | SRS-NFR-003 | Offline processing shall process every frame; throughput reported but no minimum required. | URS-025 | T | 1 |
 | SRS-NFR-004 | FLIR recording shall sustain the configured rate (target ≥ 60 FPS at a full-body ROI, provisional) for 10 min with zero capture drops. | URS-002, URS-005 | T | 2 |

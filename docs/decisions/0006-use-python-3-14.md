@@ -1,6 +1,6 @@
 # 0006: Use Python 3.14 as the main Python version
 
-- Status: Accepted
+- Status: Superseded by [0008](0008-jetpack-7-python-3-12-container.md)
 - Date: 2026-12-19
 
 ## Context
