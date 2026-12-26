@@ -8,12 +8,17 @@ Needs a Teledyne FLIR camera on USB 3 and the image `kinlab:jetson-flir`:
 The first two connected cameras are tested in turn. No image is saved.
 """
 
+import itertools
+import shutil
 import time
+from pathlib import Path
 
 import pytest
 
 from kinematics_lab.capture.base import CameraSettings, CaptureError, iter_frames, opened
 from kinematics_lab.capture.spinnaker_source import SpinnakerSource, load_pyspin
+from kinematics_lab.recording.recorder import Recorder
+from kinematics_lab.recording.transcode import transcode
 from tests.support.conformance import assert_camera_source_conforms
 
 pytestmark = pytest.mark.hardware
@@ -92,6 +97,30 @@ def test_frames_lost_while_the_reader_is_blocked_are_reported(serial: str) -> No
     seconds = (last.device_timestamp_ns - first.device_timestamp_ns) / 1e9
     assert source.stats().dropped_frames > FRAME_RATE
     assert last.frame_id == pytest.approx(seconds * FRAME_RATE, abs=2)
+
+
+def test_ten_seconds_are_stored_and_converted_to_mp4_without_loss(
+    serial: str, tmp_path: Path
+) -> None:
+    """Writes 750 MB to a temporary directory and deletes it."""
+    source = SpinnakerSource(serial, session_id="hardware-test")
+    raw = tmp_path / "raw"
+    raw.mkdir()
+
+    try:
+        with opened(source, CameraSettings()) as info:
+            frame_bytes = info.width * info.height
+            with Recorder(raw, "hardware-test", info.camera_id, frame_bytes) as recorder:
+                for packet in itertools.islice(iter_frames(source), 600):
+                    recorder.write(packet)
+                stored = recorder.close()
+        converted = transcode(raw, tmp_path / "video.mp4")
+    finally:
+        shutil.rmtree(tmp_path)
+
+    assert (stored.frames, stored.overrun_alarms, stored.error) == (600, 0, None)
+    assert converted == 600
+    assert source.stats().dropped_frames == 0
 
 
 def test_two_cameras_stream_at_the_same_time_in_one_program() -> None:
