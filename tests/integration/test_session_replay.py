@@ -22,11 +22,13 @@ FRAME_IDS = [0, 1, 2, 5, 6]
 STEP_NS = 40_000_000
 
 
-def record_fake_session(root, uses="recording analysis"):
+def record_fake_session(root, uses="recording analysis", pixel_format="BGR8"):
     """Record five frames 40 ms apart, with frames 3 and 4 missing."""
     write_register(root, uses=uses)
     ticks = iter(range(7_000_000_000, 8_000_000_000, STEP_NS))
-    source = FakeCameraSource(FRAME_IDS, session_id="s1", clock=lambda: next(ticks))
+    source = FakeCameraSource(
+        FRAME_IDS, session_id="s1", pixel_format=pixel_format, clock=lambda: next(ticks)
+    )
     plan = SessionPlan(root, "s1", "C-0007", Movement("taekwondo", "kick"), 60.0)
     return record_session(source, CameraSettings(), plan).directory
 
@@ -121,6 +123,20 @@ def test_a_session_with_dropped_frames_is_rendered_from_its_latest_run(tmp_path,
     capture = cv2.VideoCapture(str(out))
     assert capture.get(cv2.CAP_PROP_FRAME_COUNT) == len(FRAME_IDS)
     capture.release()
+
+
+def test_a_monochrome_session_keeps_its_pixels_and_can_be_analysed_and_shown(tmp_path, fake_model):
+    session = record_fake_session(tmp_path, pixel_format="Mono8")
+
+    analysed = analyze(session)
+    rendered = cli.main(["render", str(session), "--out", str(tmp_path / "review.mp4")])
+
+    assert (analysed, rendered) == (0, 0)
+    packets = assert_camera_source_conforms(RecordedSessionSource(session))
+    assert [int(p.image[0, 0]) for p in packets] == FRAME_IDS
+    [pose_file] = session.glob("derived/fake-01/pose2d__*.parquet")
+    poses = read_pose2d(pose_file)
+    assert [float(p.persons[0].keypoints_px[0, 0]) for p, _ in poses.values()] == FRAME_IDS
 
 
 def test_the_framing_check_names_the_frames_of_an_analysed_session(tmp_path, fake_model, capsys):

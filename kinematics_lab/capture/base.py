@@ -12,6 +12,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol
 
+import cv2
 import numpy as np
 
 logger = logging.getLogger(__name__)
@@ -55,6 +56,21 @@ class FramePacket:
     device_timestamp_ns: int | None = None
     exposure_us: float | None = None
     gain_db: float | None = None
+
+    def bgr(self) -> np.ndarray:
+        """Return the image as (H, W, 3) uint8 BGR, for pose models and display.
+
+        A `BGR8` image is returned as it is, not copied. Stored frames keep their
+        original format.
+
+        Raises:
+            ValueError: The pixel format can't be converted.
+        """
+        if self.pixel_format == "BGR8":
+            return self.image
+        if self.pixel_format == "Mono8":
+            return cv2.cvtColor(self.image, cv2.COLOR_GRAY2BGR)
+        raise ValueError(f"cannot convert {self.pixel_format} frames to BGR8")
 
 
 @dataclass(frozen=True)

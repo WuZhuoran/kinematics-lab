@@ -174,7 +174,7 @@ class DifferenceView:
                     f"{packet.session_id}: the frame read for {frame_id} is {packet.frame_id} at "
                     f"{packet.timestamp_ns} ns, which is not the analysed frame"
                 )
-            cached = (frame_id, packet.image)
+            cached = (frame_id, packet.bgr())
             self._images[session] = cached
         return cached[1]
 

@@ -103,11 +103,9 @@ class RtmPoseBackend:
             self._estimate(blank, bboxes=[[0, 0, width, height]])
 
     def infer(self, frame: FramePacket) -> PoseFrame:
-        """Estimate poses in one BGR frame."""
-        if frame.pixel_format != "BGR8":
-            raise ValueError(f"RTMPose needs BGR8 frames, got {frame.pixel_format}")
+        """Estimate poses in one colour or monochrome frame."""
         start = time.perf_counter()
-        persons = self._predict(frame.image)
+        persons = self._predict(frame.bgr())
         inference_ms = (time.perf_counter() - start) * 1000
         return PoseFrame(
             session_id=frame.session_id,
