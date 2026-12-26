@@ -4,6 +4,7 @@ It copies the behaviour measured on two Grasshopper3 GS3-U3-51S5M cameras: the
 image's frame ID never shows a gap, only its timestamp does.
 """
 
+import weakref
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from types import SimpleNamespace
@@ -84,6 +85,7 @@ class FakeFlir:
     serial: str = "111"
     script: Iterable[Shot | str] = ()
     released_images: int = 0
+    fails_to_start: bool = False
     nodes: dict[str, FakeNode] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -127,6 +129,9 @@ class FakeFlir:
         self.DeviceFirmwareVersion = FakeNode("2.25.3.00")
 
     def Init(self) -> None:
+        self._fail_if_unplugged()
+        if self.fails_to_start:
+            raise SpinnakerException("Could not initialise the camera", SPINNAKER_ERR_IO)
         self._delivered = 0
 
     def DeInit(self) -> None:
@@ -186,34 +191,62 @@ class FakeImage:
         self._camera.released_images += 1
 
 
+class CameraHandle:
+    """What `GetBySerial` returns. The SDK stays in use while Python refers to one."""
+
+    def __init__(self, camera: FakeFlir) -> None:
+        self._camera = camera
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._camera, name)
+
+    # Real methods, so that the traceback of an error refers to the handle as with PySpin.
+    def Init(self) -> None:
+        self._camera.Init()
+
+    def GetNextImage(self, timeout_ms: int) -> "FakeImage":
+        return self._camera.GetNextImage(timeout_ms)
+
+
 class FakePySpin:
-    """The module. `plug_in()` replaces the connected cameras."""
+    """The module. `plug_in()` replaces the connected cameras.
+
+    As with the real SDK in a container, a camera that was plugged in is found only
+    after the SDK was released completely.
+    """
 
     SpinnakerException = SpinnakerException
     SPINNAKER_ERR_TIMEOUT = SPINNAKER_ERR_TIMEOUT
 
     def __init__(self, *cameras: FakeFlir) -> None:
         self.cameras = list(cameras)
+        self.handles: weakref.WeakSet[CameraHandle] = weakref.WeakSet()
         self.open_lists = 0
-        self.released = False
+        self._found: list[FakeFlir] | None = None
         self.System = SimpleNamespace(GetInstance=lambda: self)
+
+    @property
+    def released(self) -> bool:
+        return self._found is None
 
     def plug_in(self, *cameras: FakeFlir) -> None:
         self.cameras = list(cameras)
 
     def GetCameras(self) -> "FakeCameraList":
-        self.released = False
+        if self._found is None:
+            self._found = list(self.cameras)
         self.open_lists += 1
-        return FakeCameraList(self, [c for c in self.cameras if c.connected])
+        return FakeCameraList(self, [c for c in self._found if c.connected])
 
     def GetLibraryVersion(self) -> Any:
         return SimpleNamespace(major=4, minor=4, type=0, build=246)
 
     def IsInUse(self) -> bool:
-        return self.open_lists > 0
+        return self.open_lists > 0 or len(self.handles) > 0
 
     def ReleaseInstance(self) -> None:
-        self.released = True
+        assert not self.IsInUse()
+        self._found = None
 
     @staticmethod
     def IsAvailable(node: FakeNode) -> bool:
@@ -237,8 +270,10 @@ class FakeCameraList:
     def GetByIndex(self, index: int) -> FakeFlir:
         return self._cameras[index]
 
-    def GetBySerial(self, serial: str) -> FakeFlir:
-        return next(c for c in self._cameras if c.serial == serial)
+    def GetBySerial(self, serial: str) -> CameraHandle:
+        handle = CameraHandle(next(c for c in self._cameras if c.serial == serial))
+        self._sdk.handles.add(handle)
+        return handle
 
     def Clear(self) -> None:
         self._sdk.open_lists -= 1

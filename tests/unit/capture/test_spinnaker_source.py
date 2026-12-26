@@ -188,7 +188,16 @@ def test_reading_fails_when_the_camera_stays_away() -> None:
     with pytest.raises(CaptureError, match="3 reconnect attempts failed"):
         source.read()
 
-    assert not sdk.IsInUse()
+    assert sdk.released
+
+
+def test_a_camera_that_fails_to_start_leaves_the_sdk_released() -> None:
+    sdk = FakePySpin(FakeFlir(fails_to_start=True))
+
+    with pytest.raises(CaptureError, match="Could not initialise the camera"):
+        make_source(sdk).open(CameraSettings())
+
+    assert sdk.released
 
 
 def test_the_sdk_is_released_only_after_the_last_source_closes() -> None:

@@ -105,33 +105,37 @@ class _Nodes:
 
 
 class _Device:
-    """One initialised camera, and the SDK handles that have to be released with it.
+    """One camera, and the SDK handles that have to be released with it.
 
-    Raises:
-        CaptureError: The camera isn't connected, or several are and none was chosen.
+    The SDK stays loaded while anything refers to the camera, and then finds no
+    camera that was plugged in later. The traceback of an SDK error is such a
+    reference, so call `close()` after the `except` block, not inside it.
     """
 
-    def __init__(self, sdk: Any, serial: str | None) -> None:
+    def __init__(self, sdk: Any) -> None:
         self._sdk = sdk
-        self._system = sdk.System.GetInstance()
-        self._cameras = self._system.GetCameras()
+        self._system: Any = None
+        self._cameras: Any = None
         self._camera: Any = None
         self._streaming = False
-        try:
-            self.serial = self._choose(serial)
-            self._camera = self._cameras.GetBySerial(self.serial)
-            self._camera.Init()
-            self.nodes = _Nodes(sdk, self._camera.GetNodeMap())
-            self.stream_nodes = _Nodes(sdk, self._camera.GetTLStreamNodeMap())
-            self.model = str(self._camera.TLDevice.DeviceModelName.GetValue())
-            self.firmware = str(self._camera.DeviceFirmwareVersion.GetValue())
-            version = self._system.GetLibraryVersion()
-            self.driver = (
-                f"Spinnaker {version.major}.{version.minor}.{version.type}.{version.build}"
-            )
-        except BaseException:
-            self.close()
-            raise
+
+    def connect(self, serial: str | None) -> None:
+        """Initialise the camera with this serial number, or the only one connected.
+
+        Raises:
+            CaptureError: The camera isn't connected, or several are and none was chosen.
+        """
+        self._system = self._sdk.System.GetInstance()
+        self._cameras = self._system.GetCameras()
+        self.serial = self._choose(serial)
+        self._camera = self._cameras.GetBySerial(self.serial)
+        self._camera.Init()
+        self.nodes = _Nodes(self._sdk, self._camera.GetNodeMap())
+        self.stream_nodes = _Nodes(self._sdk, self._camera.GetTLStreamNodeMap())
+        self.model = str(self._camera.TLDevice.DeviceModelName.GetValue())
+        self.firmware = str(self._camera.DeviceFirmwareVersion.GetValue())
+        version = self._system.GetLibraryVersion()
+        self.driver = f"Spinnaker {version.major}.{version.minor}.{version.type}.{version.build}"
 
     def start(self) -> None:
         self._camera.BeginAcquisition()
@@ -148,22 +152,27 @@ class _Device:
 
     def close(self) -> None:
         """Release the camera, and the SDK unless another source still uses it."""
-        camera, self._camera = self._camera, None
-        if camera is not None:
-            try:
-                if self._streaming:
-                    camera.EndAcquisition()
-                camera.DeInit()
-            except self._sdk.SpinnakerException as error:
-                # An unplugged camera can't be stopped, but its handles must still go.
-                logger.warning("serial=%s could not stop the camera: %s", self.serial, error)
-        # The SDK refuses to release anything while Python still refers to the camera.
-        del camera
+        if self._camera is not None:
+            if self._streaming:
+                self._try(self._camera.EndAcquisition)
+            self._try(self._camera.DeInit)
+            self._camera = None
         self.__dict__.pop("nodes", None)
         self.__dict__.pop("stream_nodes", None)
-        self._cameras.Clear()
-        if not self._system.IsInUse():
-            self._system.ReleaseInstance()
+        if self._cameras is not None:
+            self._try(self._cameras.Clear)
+            self._cameras = None
+        if self._system is not None:
+            if not self._system.IsInUse():
+                self._system.ReleaseInstance()
+            self._system = None
+
+    def _try(self, action: Callable[[], None]) -> None:
+        """Run a clean-up step. A camera that was unplugged can't be stopped any more."""
+        try:
+            action()
+        except self._sdk.SpinnakerException as error:
+            logger.warning("could not release the camera cleanly: %s", error)
 
     def _choose(self, serial: str | None) -> str:
         connected = [
@@ -250,11 +259,7 @@ class SpinnakerSource:
         self._check(settings)
         self._sdk = self._load_sdk()
         self._settings = settings
-        try:
-            device, info = self._connect()
-        except self._sdk.SpinnakerException as error:
-            raise CaptureError(f"{self.camera_id}: cannot open the camera: {error}") from error
-        self._device = device
+        self._device, info = self._connect()
         self._period_ns = 1e9 / info.frame_rate
         return info
 
@@ -268,26 +273,16 @@ class SpinnakerSource:
             raise CaptureError(f"{self.camera_id}: read() before open()")
         deadline_ns = self._clock() + round(timeout_s * 1e9)
         try:
-            while True:
-                remaining_ms = max(0, deadline_ns - self._clock()) // 1_000_000
-                image = self._device.next_image(remaining_ms)
-                now = self._clock()
-                if image is None:
-                    if now - self._last_image_ns > self._stall_timeout_ns:
-                        self._reconnect(f"no image for {self._stall_timeout_ns / 1e9:.1f} s")
-                    return None
-                self._last_image_ns = now
-                try:
-                    if image.IsIncomplete():
-                        self._stats.incomplete_frames += 1
-                        logger.warning("camera_id=%s received an incomplete frame", self.camera_id)
-                        continue
-                    return self._packet(image, now)
-                finally:
-                    image.Release()
+            packet = self._receive(self._device, deadline_ns)
         except self._sdk.SpinnakerException as error:
-            self._reconnect(str(error))
-            return None
+            lost = str(error)
+        else:
+            stalled = self._clock() - self._last_image_ns > self._stall_timeout_ns
+            if packet is not None or not stalled:
+                return packet
+            lost = f"no image for {self._stall_timeout_ns / 1e9:.1f} s"
+        self._reconnect(lost)
+        return None
 
     def close(self) -> None:
         """Stop streaming and release the camera. Safe to call twice."""
@@ -313,8 +308,9 @@ class SpinnakerSource:
             )
 
     def _connect(self) -> tuple[_Device, CameraInfo]:
-        device = _Device(self._sdk, self._serial)
+        device = _Device(self._sdk)
         try:
+            device.connect(self._serial)
             self._serial = device.serial
             if not self._named:
                 self.camera_id = f"flir-{device.serial}"
@@ -322,11 +318,29 @@ class SpinnakerSource:
                 self._named = True
             info = self._apply(device)
             device.start()
-        except BaseException:
-            device.close()
-            raise
-        self._last_image_ns = self._clock()
-        return device, info
+        except (self._sdk.SpinnakerException, CaptureError) as error:
+            failure = str(error)
+        else:
+            self._last_image_ns = self._clock()
+            return device, info
+        device.close()
+        raise CaptureError(failure)
+
+    def _receive(self, device: _Device, deadline_ns: int) -> FramePacket | None:
+        """Return the next complete frame, or `None` if none arrives in time."""
+        while True:
+            remaining_ms = max(0, deadline_ns - self._clock()) // 1_000_000
+            image = device.next_image(remaining_ms)
+            if image is None:
+                return None
+            now = self._last_image_ns = self._clock()
+            try:
+                if not image.IsIncomplete():
+                    return self._packet(image, now)
+                self._stats.incomplete_frames += 1
+                logger.warning("camera_id=%s received an incomplete frame", self.camera_id)
+            finally:
+                image.Release()
 
     def _apply(self, device: _Device) -> CameraInfo:
         """Write every setting, because the camera keeps old ones, and read them back."""
@@ -435,7 +449,7 @@ class SpinnakerSource:
             self._sleep(delay_s)
             try:
                 self._device, _ = self._connect()
-            except (self._sdk.SpinnakerException, CaptureError) as error:
+            except CaptureError as error:
                 logger.warning(
                     "camera_id=%s reconnect attempt %d/%d failed: %s",
                     self.camera_id,
