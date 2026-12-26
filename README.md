@@ -171,6 +171,16 @@ The command prints the frame rate, frame intervals and any dropped frames. At
 [Nicla Vision guide](docs/development/nicla-vision.md) has the full steps and
 troubleshooting.
 
+## Record from a FLIR camera
+
+Teledyne FLIR cameras on USB 3 are recorded one at a time, in monochrome. They need
+FLIR's Spinnaker software, which you download yourself. After setting it up with the
+[FLIR camera guide](docs/development/flir-cameras.md), check a camera with:
+
+```sh
+scripts/jetson/kinlab-docker.sh flir kinlab flir --seconds 10
+```
+
 ## From poses to feedback
 
 Status: These steps work for front kicks, with experimental tolerances and hints.

@@ -99,6 +99,26 @@ def test_frames_lost_while_the_reader_is_blocked_are_reported(serial: str) -> No
     assert last.frame_id == pytest.approx(seconds * FRAME_RATE, abs=2)
 
 
+def test_a_camera_that_restarts_is_opened_again(serial: str) -> None:
+    """`DeviceReset` restarts the camera, which looks like unplugging it."""
+    source = SpinnakerSource(serial, session_id="hardware-test")
+
+    with opened(source, CameraSettings()):
+        frames = iter_frames(source)
+        before = next(frames)
+        assert source._device is not None
+        reset = source._device.nodes._map.GetNode("DeviceReset")
+        load_pyspin().CCommandPtr(reset).Execute()
+        del reset
+        after = next(frames)
+        while source.stats().reconnects == 0:
+            before, after = after, next(frames)
+
+    away_s = (after.timestamp_ns - before.timestamp_ns) / 1e9
+    assert source.stats().reconnects == 1
+    assert after.frame_id - before.frame_id == pytest.approx(away_s * FRAME_RATE, abs=2)
+
+
 def test_ten_seconds_are_stored_and_converted_to_mp4_without_loss(
     serial: str, tmp_path: Path
 ) -> None:

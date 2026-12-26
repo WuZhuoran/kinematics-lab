@@ -50,7 +50,10 @@ use_flir() {
   fi
   # A camera gets a new device file when it reconnects, so pass the whole USB
   # directory. The file permissions still decide which devices the user can open.
-  flir+=(-v /dev/bus/usb:/dev/bus/usb --device-cgroup-rule "c 189:* rmw")
+  # The kernel's plug-in events arrive only on the host's network, and libudev
+  # ignores them without /run/udev; without both, a camera isn't found again.
+  flir+=(-v /dev/bus/usb:/dev/bus/usb --device-cgroup-rule "c 189:* rmw"
+         --network host -v /run/udev:/run/udev:ro)
 }
 
 build_flir() {

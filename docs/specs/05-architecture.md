@@ -122,7 +122,7 @@ class CameraSource(Protocol):
 | `VideoFileSource` | Video files | Frame index | Optional real-time pacing using the container's timestamps |
 | `RecordedSessionSource` | Sessions made by `kinlab record` | Original recorded IDs, with the original drops | Original timestamps, clock name and pixels; optional real-time pacing |
 | `NiclaSource` | USB serial by default, or TCP over Wi-Fi as a backup, with `scripts/nicla/main.py` on the board ([guide](../development/nicla-vision.md)) | Host counter offset by the frame counter the Nicla script sends | Reconnect with logged gap |
-| `SpinnakerSource` | PySpin USB3/GigE | Device `FrameID` + host counter | Read-back of ExposureTime, Gain, BalanceRatio, AcquisitionFrameRate, TriggerMode |
+| `SpinnakerSource` | PySpin over USB 3, in the image `kinlab:jetson-flir` | Camera timestamps, because the device `FrameID` shows no gap when frames are lost | Read-back of exposure, gain, frame rate, size and trigger mode; reconnect with logged gap ([guide](../development/flir-cameras.md)) |
 
 ### 5.3 `CameraSettings` profile (YAML)
 
