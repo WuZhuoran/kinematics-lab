@@ -176,8 +176,8 @@ class TensorRtEngine:
             raise EngineBuildError(f"{path}: TensorRT cannot load the engine")
         self._context = self._engine.create_execution_context()
         names = [self._engine.get_tensor_name(i) for i in range(self._engine.num_io_tensors)]
-        self._inputs = [n for n in names if self._is_input(trt, n)]
-        self._outputs = [n for n in names if not self._is_input(trt, n)]
+        self.input_names = [n for n in names if self._is_input(trt, n)]
+        self.output_names = [n for n in names if not self._is_input(trt, n)]
         self._dtypes = {n: np.dtype(trt.nptype(self._engine.get_tensor_dtype(n))) for n in names}
         self._allocator = _output_allocator(trt, torch)
         self._stream = torch.cuda.Stream()
@@ -204,13 +204,13 @@ class TensorRtEngine:
         fixed: dict[str, tuple[Any, Any]] = {}
         # Copies and execution share one stream, so they run in this order on the GPU.
         with self._torch.cuda.stream(self._stream):
-            for name, array in zip(self._inputs, inputs, strict=True):
+            for name, array in zip(self.input_names, inputs, strict=True):
                 host, device = self._buffer(name, array.shape)
                 host.numpy()[...] = array
                 device.copy_(host, non_blocking=True)
                 self._context.set_input_shape(name, array.shape)
                 self._context.set_tensor_address(name, device.data_ptr())
-            for name in self._outputs:
+            for name in self.output_names:
                 shape = tuple(self._context.get_tensor_shape(name))
                 if any(d < 0 for d in shape):
                     self._context.set_output_allocator(name, self._allocator)
@@ -223,7 +223,7 @@ class TensorRtEngine:
                 host.copy_(device, non_blocking=True)
         self._stream.synchronize()
         results = []
-        for name in self._outputs:
+        for name in self.output_names:
             if name in fixed:
                 # The next call overwrites the pinned buffer.
                 results.append(fixed[name][0].numpy().copy())
@@ -234,6 +234,18 @@ class TensorRtEngine:
             raw = self._allocator.buffers[name][: count * dtype.itemsize].cpu().numpy()
             results.append(raw.view(dtype).reshape(shape))
         return results
+
+
+def named_inference(
+    engine: TensorRtEngine,
+) -> Callable[[dict[str, np.ndarray]], dict[str, np.ndarray]]:
+    """Adapt an engine to take its inputs and return its outputs by tensor name."""
+
+    def inference(inputs: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
+        outputs = engine(*(inputs[name] for name in engine.input_names))
+        return dict(zip(engine.output_names, outputs, strict=True))
+
+    return inference
 
 
 def _torch_dtype(torch: Any, dtype: np.dtype) -> Any:

@@ -205,8 +205,8 @@ class _SessionShim:
 
     def run(self, names, feeds):
         # TensorRtEngine takes inputs and returns outputs in the engine's tensor order.
-        outputs = self._engine(*(feeds[n] for n in self._engine._inputs))
-        by_name = dict(zip(self._engine._outputs, outputs, strict=True))
+        outputs = self._engine(*(feeds[n] for n in self._engine.input_names))
+        by_name = dict(zip(self._engine.output_names, outputs, strict=True))
         return [by_name[n] for n in names]
 
 

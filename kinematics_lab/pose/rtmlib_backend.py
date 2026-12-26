@@ -11,6 +11,7 @@ import logging
 import time
 from functools import partial
 from pathlib import Path
+from threading import Lock
 
 import numpy as np
 
@@ -29,6 +30,9 @@ logger = logging.getLogger(__name__)
 
 class RtmPoseBackend:
     """Top-down pose estimation: detect people, then estimate keypoints in each box.
+
+    `infer` may run in two threads at once: one frame is then in the detector while
+    the frame before it is in the pose model.
 
     Args:
         manifest: Registry entry of the RTMPose model.
@@ -56,6 +60,8 @@ class RtmPoseBackend:
         self.manifest = manifest
         self.detector = detector
         self._skeleton = manifest.pose_skeleton
+        self._detector_lock = Lock()
+        self._pose_lock = Lock()
         self._runtime = "tensorrt-cuda" if tensorrt else f"onnx-{device}"
         if tensorrt:
             device = "cpu"  # rtmlib's ONNX Runtime sessions are replaced below
@@ -106,9 +112,19 @@ class RtmPoseBackend:
         """Estimate poses in one BGR frame."""
         if frame.pixel_format != "BGR8":
             raise ValueError(f"RTMPose needs BGR8 frames, got {frame.pixel_format}")
-        start = time.perf_counter()
-        persons = self._predict(frame.image)
-        inference_ms = (time.perf_counter() - start) * 1000
+        # Time each model without the wait for another thread to finish with it.
+        with self._detector_lock:
+            start = time.perf_counter()
+            boxes = np.asarray(self._detect(frame.image), dtype=np.float32).reshape(-1, 4)
+            busy_s = time.perf_counter() - start
+        persons: list[PersonPose] = []
+        # rtmlib falls back to the whole image when given no boxes; no person means no pose.
+        if len(boxes) > 0:
+            with self._pose_lock:
+                start = time.perf_counter()
+                keypoints, scores = self._estimate(frame.image, bboxes=boxes.tolist())
+                persons = persons_from_arrays(boxes, keypoints, scores, self._skeleton)
+                busy_s += time.perf_counter() - start
         return PoseFrame(
             session_id=frame.session_id,
             camera_id=frame.camera_id,
@@ -116,13 +132,5 @@ class RtmPoseBackend:
             timestamp_ns=frame.timestamp_ns,
             persons=persons,
             model_id=self.model_id,
-            inference_ms=inference_ms,
+            inference_ms=busy_s * 1000,
         )
-
-    def _predict(self, image: np.ndarray) -> list[PersonPose]:
-        boxes = np.asarray(self._detect(image), dtype=np.float32).reshape(-1, 4)
-        # rtmlib falls back to the whole image when given no boxes; no person means no pose.
-        if len(boxes) == 0:
-            return []
-        keypoints, scores = self._estimate(image, bboxes=boxes.tolist())
-        return persons_from_arrays(boxes, keypoints, scores, self._skeleton)

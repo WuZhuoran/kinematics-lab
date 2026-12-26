@@ -16,7 +16,9 @@ from kinematics_lab.capture.base import (
 )
 from kinematics_lab.geometry.conventions import SKELETONS
 from kinematics_lab.pose.base import PersonPose, PoseFrame
+from kinematics_lab.pose.instanthmr_backend import MonocularPose
 from kinematics_lab.pose.registry import ModelManifest
+from tests.support.skeletons import standing_joints_3d
 
 
 class FakeCameraSource:
@@ -129,3 +131,10 @@ class FakePoseEstimator:
             model_id=self.model_id,
             inference_ms=0.0,
         )
+
+
+def fake_monocular_pose(frame: FramePacket, person: PersonPose) -> MonocularPose:
+    """3D joints with a right knee flexed by 60 degrees and the pixel value in the first one."""
+    joints = standing_joints_3d(right_hip_deg=80, right_knee_deg=60).astype(np.float32)
+    joints[0, 0] = frame.image[0, 0, 0]
+    return MonocularPose(joints, "mhr70", 800.0, "fake-3d-1.0@fake-cpu", 1.0)

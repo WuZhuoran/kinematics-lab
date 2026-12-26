@@ -121,12 +121,16 @@ class FileRecord:
 
 @dataclass(frozen=True)
 class RunRecord:
-    """An analysis run on the session and the model registry entry it used."""
+    """An analysis run on the session and the model registry entry it used.
+
+    `monocular_model_id` names the model of the run's 3D estimates, if it made any.
+    """
 
     run_id: str
     model_id: str
     manifest: str
     mode: Literal["offline", "live"]
+    monocular_model_id: str | None = None
 
 
 @dataclass(frozen=True)

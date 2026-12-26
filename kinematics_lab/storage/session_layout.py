@@ -63,6 +63,16 @@ def angles_path(data_root: Path, session_id: str, camera_id: str, model_id: str)
     return derived_dir(data_root, session_id, camera_id) / f"angles__{model_id}.parquet"
 
 
+def monocular_joints_path(data_root: Path, session_id: str, camera_id: str, model_id: str) -> Path:
+    """Parquet file of 3D joints that `model_id` estimated from one camera."""
+    return derived_dir(data_root, session_id, camera_id) / f"monocular3d__{model_id}.parquet"
+
+
+def monocular_angles_path(data_root: Path, session_id: str, camera_id: str, model_id: str) -> Path:
+    """Parquet file of angles between the 3D joints that `model_id` estimated."""
+    return derived_dir(data_root, session_id, camera_id) / f"monocular_angles__{model_id}.parquet"
+
+
 def results_path(data_root: Path, session_id: str, run_id: str) -> Path:
     """JSON summary of one analysis run."""
     return session_dir(data_root, session_id) / "derived" / f"results__{run_id}.json"

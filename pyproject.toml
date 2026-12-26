@@ -62,7 +62,7 @@ packages = ["kinematics_lab"]
 # Packages without type information. The optional extras are imported lazily.
 module = [
     "ultralytics", "ultralytics.*", "rtmlib", "rtmlib.*", "pyarrow", "pyarrow.*",
-    "tensorrt", "tensorrt.*", "torch", "torch.*",
+    "onnxruntime", "tensorrt", "tensorrt.*", "torch", "torch.*",
 ]
 ignore_missing_imports = true
 follow_imports = "skip"

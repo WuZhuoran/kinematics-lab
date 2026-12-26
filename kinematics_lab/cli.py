@@ -45,9 +45,10 @@ from kinematics_lab.capture.nicla_source import (
     NiclaSource,
 )
 from kinematics_lab.capture.session_source import RecordedSessionSource, find_camera
-from kinematics_lab.geometry.angles import ANGLE_NAMES, CONVENTION_VERSION
+from kinematics_lab.geometry.angles import ANGLE_NAMES, CONVENTION_VERSION, AngleValue
+from kinematics_lab.geometry.angles_3d import CONVENTION_3D_VERSION
 from kinematics_lab.monitoring.performance import PerformanceReport
-from kinematics_lab.pose.loader import create_estimator
+from kinematics_lab.pose.loader import create_estimator, create_monocular_estimator
 from kinematics_lab.pose.registry import load_registry
 from kinematics_lab.recording.disk_space import DiskSpaceError
 from kinematics_lab.recording.manifest import (
@@ -62,7 +63,13 @@ from kinematics_lab.recording.session import SessionPlan, record_session
 from kinematics_lab.recording.transcode import transcode
 from kinematics_lab.storage import session_layout
 from kinematics_lab.storage.consent import ConsentError
-from kinematics_lab.storage.pose_store import export_csv, read_pose2d, write_angles, write_pose2d
+from kinematics_lab.storage.pose_store import (
+    export_csv,
+    read_pose2d,
+    write_angles,
+    write_monocular,
+    write_pose2d,
+)
 from kinematics_lab.storage.repetition_store import (
     VIEWS,
     RepetitionSet,
@@ -175,6 +182,20 @@ def build_parser() -> argparse.ArgumentParser:
         "results of a recorded session always go into the session",
     )
     analyze.add_argument("--csv", action="store_true", help="also export the tables as CSV")
+    monocular = analyze.add_argument_group(
+        "3D estimate", "estimate the main subject's 3D joints from the single camera"
+    )
+    monocular.add_argument(
+        "--model-3d", help="registry key, e.g. instanthmr-medium-commercial-fit1-1.1"
+    )
+    monocular.add_argument(
+        "--body-model", default="mhr-body-1.1", help="registry key of the body model it needs"
+    )
+    monocular.add_argument(
+        "--focal-px",
+        type=positive_float,
+        help="the camera's focal length in pixels; without it, 1.05 image diagonals are assumed",
+    )
     analyze.set_defaults(handler=run_analyze)
 
     segment = commands.add_parser(
@@ -366,6 +387,14 @@ def add_model_arguments(
     parser.add_argument(
         "--min-score", type=float, default=0.3, help="minimum keypoint confidence to use"
     )
+
+
+def positive_float(text: str) -> float:
+    """Parse a command-line number above zero."""
+    value = float(text)
+    if not 0 < value < float("inf"):
+        raise argparse.ArgumentTypeError(f"{text} is not a positive number")
+    return value
 
 
 def replay_source(
@@ -631,26 +660,47 @@ def run_analyze(args: argparse.Namespace) -> int:
         tensorrt=args.tensorrt,
     )
     estimator.warmup(3)
+    monocular = None
+    if args.model_3d is not None:
+        monocular = create_monocular_estimator(
+            args.model_3d,
+            args.body_model,
+            manifests_dir=args.manifests_dir,
+            weights_dir=args.weights_dir,
+            focal_px=args.focal_px,
+            tensorrt=args.tensorrt,
+        )
+        monocular.warmup()
     stats = OfflineRunStats()
     with opened(source, CameraSettings()) as info:
         selector = SubjectSelector((info.width, info.height))
-        frames = list(analyze_offline(source, estimator, selector, stats, min_score=args.min_score))
-    valid: dict[str, list[float]] = {name: [] for name in ANGLE_NAMES}
-    for frame in frames:
-        for angle in frame.angles:
-            if angle.value_deg is not None:
-                valid[angle.name].append(angle.value_deg)
+        frames = list(
+            analyze_offline(
+                source,
+                estimator,
+                selector,
+                stats,
+                min_score=args.min_score,
+                estimate_3d=monocular.estimate if monocular is not None else None,
+            )
+        )
     print(f"{args.input.name}: {stats.frames} frames with {estimator.model_id}")
     print(
         f"pose_failed {stats.pose_failed}, no subject {stats.no_subject}, "
         f"throughput {stats.throughput_fps:.1f} fps, "
         f"mean inference {stats.inference_ms_total / max(stats.frames, 1):.1f} ms"
     )
-    print("angle            valid   min (deg)  max (deg)   [2D image plane]")
-    for name, values in valid.items():
-        share = 100 * len(values) / max(stats.frames, 1)
-        low, high = (min(values), max(values)) if values else (float("nan"), float("nan"))
-        print(f"{name:<16} {share:5.1f}%  {low:9.1f}  {high:9.1f}")
+    print_angle_ranges([frame.angles for frame in frames], "2D image plane")
+    if monocular is not None:
+        estimated = sum(frame.monocular is not None for frame in frames)
+        print(
+            f"3D estimate with {monocular.model_id}: {estimated} frames, "
+            f"{stats.monocular_failed} failed, "
+            f"mean {stats.monocular_ms_total / max(estimated, 1):.1f} ms"
+        )
+        print_angle_ranges(
+            [frame.monocular_angles for frame in frames], "3D estimate from one camera"
+        )
     if args.data_root is not None:
         recorded = isinstance(source, RecordedSessionSource)
         written = write_outputs(
@@ -664,6 +714,21 @@ def run_analyze(args: argparse.Namespace) -> int:
         for path in written:
             print(f"wrote {path}")
     return 0
+
+
+def print_angle_ranges(angles: Sequence[Sequence[AngleValue]], label: str) -> None:
+    """Print how often each angle is valid and its range over all frames."""
+    print(f"angle            valid   min (deg)  max (deg)   [{label}]")
+    for name in ANGLE_NAMES:
+        values = [
+            a.value_deg
+            for frame in angles
+            for a in frame
+            if a.name == name and a.value_deg is not None
+        ]
+        share = 100 * len(values) / max(len(angles), 1)
+        low, high = (min(values), max(values)) if values else (float("nan"), float("nan"))
+        print(f"{name:<16} {share:5.1f}%  {low:9.1f}  {high:9.1f}")
 
 
 def write_outputs(
@@ -690,8 +755,19 @@ def write_outputs(
     write_pose2d(pose_path, frames)
     write_angles(angles_path, frames)
     written = [pose_path, angles_path]
+    monocular = next((f.monocular for f in frames if f.monocular is not None), None)
+    if monocular is not None:
+        joints_path = session_layout.monocular_joints_path(
+            root, session_id, camera_id, monocular.model_id
+        )
+        angles_3d_path = session_layout.monocular_angles_path(
+            root, session_id, camera_id, monocular.model_id
+        )
+        write_monocular(joints_path, frames)
+        write_angles(angles_3d_path, frames, monocular=True)
+        written += [joints_path, angles_3d_path]
     if args.csv:
-        for parquet in (pose_path, angles_path):
+        for parquet in tuple(written):
             export_csv(parquet, parquet.with_suffix(".csv"))
             written.append(parquet.with_suffix(".csv"))
     created = datetime.now(UTC)
@@ -721,13 +797,34 @@ def write_outputs(
             "throughput_fps": round(stats.throughput_fps, 2),
             "mean_inference_ms": round(stats.inference_ms_total / max(stats.frames, 1), 2),
         },
+        "monocular_3d": None
+        if monocular is None
+        else {
+            "model_id": monocular.model_id,
+            "manifest": args.model_3d,
+            "body_model": args.body_model,
+            "focal_px": round(monocular.focal_px, 1),
+            "focal_length_assumed": args.focal_px is None,
+            "convention_version": CONVENTION_3D_VERSION,
+            "space": monocular.space,
+            "failed": stats.monocular_failed,
+        },
         "files": [path.relative_to(root).as_posix() for path in written],
     }
     results = session_layout.results_path(root, session_id, run_id)
     results.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     written.append(results)
     if manifest_path is not None:
-        add_run(manifest_path, RunRecord(run_id, model_id, args.model, mode))
+        add_run(
+            manifest_path,
+            RunRecord(
+                run_id,
+                model_id,
+                args.model,
+                mode,
+                monocular_model_id=monocular.model_id if monocular is not None else None,
+            ),
+        )
     return written
 
 

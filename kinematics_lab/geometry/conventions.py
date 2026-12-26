@@ -114,4 +114,39 @@ HALPE26 = Skeleton(
 )
 """Halpe 26 keypoints: COCO 17 plus head, neck, pelvis and three points per foot."""
 
-SKELETONS: dict[SkeletonName, Skeleton] = {s.name: s for s in (COCO17, HALPE26)}
+
+def _hand(side: str) -> tuple[str, ...]:
+    return tuple(
+        f"{side}_{finger}_{part}"
+        for finger in ("thumb", "index", "middle", "ring", "pinky")
+        for part in ("tip", "first_joint", "second_joint", "third_joint")
+    )
+
+
+MHR70 = Skeleton(
+    "mhr70",
+    (
+        *(name for name in _COCO17_KEYPOINTS if "wrist" not in name),
+        "left_big_toe",
+        "left_small_toe",
+        "left_heel",
+        "right_big_toe",
+        "right_small_toe",
+        "right_heel",
+        *_hand("right"),
+        "right_wrist",
+        *_hand("left"),
+        "left_wrist",
+        "left_olecranon",
+        "right_olecranon",
+        "left_cubital_fossa",
+        "right_cubital_fossa",
+        "left_acromion",
+        "right_acromion",
+        "neck",
+    ),
+    HALPE26.bones,
+)
+"""70 keypoints of Meta's MHR body model, as InstantHMR returns them in 3D."""
+
+SKELETONS: dict[SkeletonName, Skeleton] = {s.name: s for s in (COCO17, HALPE26, MHR70)}

@@ -79,6 +79,30 @@ ANGLES = pa.schema(
 )
 """One row per angle of the main subject per frame, raw (`smoothed = false`) and smoothed."""
 
+MONOCULAR3D = pa.schema(
+    [
+        pa.field("session_id", pa.string(), nullable=False),
+        pa.field("camera_id", pa.string(), nullable=False),
+        pa.field("frame_id", pa.int64(), nullable=False),
+        pa.field("track_id", pa.int32(), nullable=False),
+        pa.field("joint", pa.string(), nullable=False),
+        pa.field("timestamp_ns", pa.int64(), nullable=False),
+        pa.field("x_m", pa.float32(), nullable=False),
+        pa.field("y_m", pa.float32(), nullable=False),
+        pa.field("z_m", pa.float32(), nullable=False),
+        pa.field("space", pa.string(), nullable=False),
+        pa.field("skeleton", pa.string(), nullable=False),
+        pa.field("focal_px", pa.float64(), nullable=False),
+        pa.field("model_id", pa.string(), nullable=False),
+        pa.field("inference_ms", pa.float32(), nullable=False),
+    ],
+    metadata=_META,
+)
+"""One row per 3D joint of the main subject, estimated by a model from one camera.
+
+Camera axes: x right, y down, z forward. `space` is always `monocular_estimate`; these
+joints are not measurements and never go into `JOINTS3D` (decision 0003)."""
+
 JOINTS3D = pa.schema(
     [
         pa.field("session_id", pa.string(), nullable=False),
