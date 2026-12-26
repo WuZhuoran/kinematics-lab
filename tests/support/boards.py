@@ -23,9 +23,15 @@ def varied_poses(count: int, seed: int) -> list[tuple[np.ndarray, np.ndarray]]:
 
 
 def photograph_board(
-    board: CharucoBoard, rotation: np.ndarray, centre_mm: np.ndarray
+    board: CharucoBoard,
+    rotation: np.ndarray,
+    centre_mm: np.ndarray,
+    distortion: tuple[float, float, float, float] = (0.0, 0.0, 0.0, 0.0),
 ) -> np.ndarray:
-    """Return a (480, 640, 3) image of the board on a grey background."""
+    """Return a (480, 640, 3) image of the board on a grey background.
+
+    `distortion` holds the lens's k1, k2, p1 and p2.
+    """
     flat = board.image(_PIXELS_PER_MM)
     margin = round(board.square_mm * _PIXELS_PER_MM / 2)
     flat = cv2.copyMakeBorder(flat, *[margin] * 4, cv2.BORDER_CONSTANT, value=255)
@@ -40,5 +46,13 @@ def photograph_board(
         ]
     )
     homography = CAMERA @ np.column_stack([turn[:, 0], turn[:, 1], centre_mm]) @ to_mm
-    seen = cv2.warpPerspective(flat, homography, IMAGE_SIZE, flags=cv2.INTER_AREA, borderValue=128)
+    # For every pixel of the photograph, find where an ideal lens would have put it, and
+    # from there the place on the flat drawing.
+    columns, rows = np.meshgrid(*(np.arange(size, dtype=np.float64) for size in IMAGE_SIZE))
+    pixels = np.stack([columns, rows], axis=-1).reshape(-1, 1, 2)
+    ideal = cv2.undistortPoints(pixels, CAMERA, np.array(distortion), P=CAMERA)
+    on_flat = cv2.perspectiveTransform(ideal, np.linalg.inv(homography))
+    x, y = np.moveaxis(on_flat.reshape(*columns.shape, 2).astype(np.float32), -1, 0)
+    smooth = cv2.GaussianBlur(flat, (5, 5), 0)  # the drawing is finer than the photograph
+    seen = cv2.remap(smooth, x, y, cv2.INTER_LINEAR, borderValue=128)
     return cv2.cvtColor(seen, cv2.COLOR_GRAY2BGR)

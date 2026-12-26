@@ -15,15 +15,15 @@ from tests.support.boards import CAMERA, IMAGE_SIZE, photograph_board, varied_po
 BOARD = CharucoBoard()
 
 
-def views_of(poses):
+def views_of(poses, **lens):
     detector = BoardDetector(BOARD)
-    found = [detector.detect(photograph_board(BOARD, *pose)) for pose in poses]
+    found = [detector.detect(photograph_board(BOARD, *pose, **lens)) for pose in poses]
     return [view for view in found if view is not None]
 
 
-def calibrated(seed):
+def calibrated(seed, **lens):
     return calibrate(
-        views_of(varied_poses(20, seed)),
+        views_of(varied_poses(20, seed), **lens),
         BOARD,
         IMAGE_SIZE,
         calibration_id=f"cam_{seed}",
@@ -39,6 +39,16 @@ def test_a_known_camera_is_recovered_from_views_of_the_board():
     assert result.fy == pytest.approx(CAMERA[1, 1], rel=0.01)
     assert (result.cx, result.cy) == pytest.approx((CAMERA[0, 2], CAMERA[1, 2]), abs=8)
     assert result.reprojection_rms_px < 0.5
+
+
+def test_the_distortion_of_a_wide_lens_is_recovered():
+    result = calibrated(seed=1, distortion=(-0.25, 0.08, 0.001, -0.001))
+
+    k1, _, p1, p2, k3 = result.distortion
+    assert k1 == pytest.approx(-0.25, abs=0.03)
+    assert (p1, p2) == pytest.approx((0.001, -0.001), abs=0.002)
+    assert k3 == 0
+    assert result.fx == pytest.approx(CAMERA[0, 0], rel=0.01)
 
 
 def test_the_spread_describes_repeated_calibrations_of_one_camera():
