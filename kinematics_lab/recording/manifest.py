@@ -61,8 +61,10 @@ class Movement:
 class CameraRecord:
     """One camera of the session and what it delivered.
 
-    `calibration_id` stays null until Phase 3. `missing_frame_ids` lists every
-    frame ID that was never received, so no drop goes unnoticed.
+    `distance_m` (camera to subject) and `height_m` (lens above the floor) are measured
+    and entered by the operator. `calibration_id` stays null until Phase 3.
+    `missing_frame_ids` lists every frame ID that was never received, so no drop goes
+    unnoticed.
     """
 
     camera_id: str
@@ -74,6 +76,8 @@ class CameraRecord:
     applied_settings: dict[str, Any]
     settings_profile: str | None = None
     calibration_id: str | None = None
+    distance_m: float | None = None
+    height_m: float | None = None
     frames: int = 0
     dropped_frames: int = 0
     incomplete_frames: int = 0

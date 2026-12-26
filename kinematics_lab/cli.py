@@ -7,7 +7,8 @@ import logging
 import os
 import signal
 import threading
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
@@ -16,6 +17,7 @@ import cv2
 import numpy as np
 
 from kinematics_lab import __version__
+from kinematics_lab.analysis.framing import DEFAULT_MARGIN, check_framing
 from kinematics_lab.analysis.live import LiveAnalysis
 from kinematics_lab.analysis.offline import AnalyzedFrame, OfflineRunStats, analyze_offline
 from kinematics_lab.capture.base import (
@@ -28,23 +30,30 @@ from kinematics_lab.capture.base import (
 )
 from kinematics_lab.capture.file_source import Pacer, VideoFileSource
 from kinematics_lab.capture.nicla_source import SUPPORTED_SIZES, NiclaSource
-from kinematics_lab.capture.session_source import RecordedSessionSource
+from kinematics_lab.capture.session_source import RecordedSessionSource, find_camera
 from kinematics_lab.geometry.angles import ANGLE_NAMES, CONVENTION_VERSION
 from kinematics_lab.monitoring.performance import PerformanceReport
 from kinematics_lab.pose.loader import create_estimator
 from kinematics_lab.pose.registry import load_registry
 from kinematics_lab.recording.disk_space import DiskSpaceError
-from kinematics_lab.recording.manifest import Movement, RunRecord, add_run, new_session_id
+from kinematics_lab.recording.manifest import (
+    Movement,
+    RunRecord,
+    SessionManifest,
+    add_run,
+    new_session_id,
+)
 from kinematics_lab.recording.report import measure_performance, save_performance
 from kinematics_lab.recording.session import SessionPlan, record_session
 from kinematics_lab.recording.transcode import transcode
 from kinematics_lab.storage import session_layout
 from kinematics_lab.storage.consent import ConsentError
-from kinematics_lab.storage.pose_store import export_csv, write_angles, write_pose2d
+from kinematics_lab.storage.pose_store import export_csv, read_pose2d, write_angles, write_pose2d
 from kinematics_lab.storage.retention import audit_log_path, check_retention, delete_session
 from kinematics_lab.tracking.subject_selector import SubjectSelector
+from kinematics_lab.viewer.frames import Frames, SessionFrames, VideoFrames
 from kinematics_lab.viewer.overlay import draw_pose_frame
-from kinematics_lab.viewer.player import SessionData, play, render_video
+from kinematics_lab.viewer.player import SessionData, identity, play, render_video
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -96,6 +105,12 @@ def build_parser() -> argparse.ArgumentParser:
     record.add_argument(
         "--seconds", type=float, default=600.0, help="longest recording; Ctrl+C stops early"
     )
+    record.add_argument(
+        "--camera-distance-m", type=float, help="measured distance from camera to subject"
+    )
+    record.add_argument(
+        "--camera-height-m", type=float, help="measured height of the lens above the floor"
+    )
     live = record.add_argument_group("live analysis", "estimate poses while recording")
     add_model_arguments(live, required=False)
     live.add_argument("--csv", action="store_true", help="also export the live tables as CSV")
@@ -132,19 +147,40 @@ def build_parser() -> argparse.ArgumentParser:
     analyze.set_defaults(handler=run_analyze)
 
     for name, help_text, handler in (
-        ("view", "step through a video with its stored skeletons and angles", run_view),
+        ("view", "step through a video or session with stored skeletons and angles", run_view),
         ("render", "write a video with stored skeletons and an angle panel", run_render),
     ):
         command = commands.add_parser(name, help=help_text)
-        command.add_argument("video", type=Path, help="the video that was analysed")
-        command.add_argument("--poses", type=Path, required=True, help="pose2d Parquet file")
-        command.add_argument("--angles", type=Path, required=True, help="angles Parquet file")
+        command.add_argument(
+            "input", type=Path, help="the video that was analysed, or a session directory"
+        )
+        command.add_argument(
+            "--poses", type=Path, help="pose2d Parquet file; for a session, its latest offline run"
+        )
+        command.add_argument("--angles", type=Path, help="angles Parquet file, as for --poses")
+        command.add_argument("--camera-id", help="camera of the session, if it has several")
         command.add_argument(
             "--min-score", type=float, default=0.3, help="minimum keypoint confidence to draw"
         )
         if name == "render":
             command.add_argument("--out", type=Path, required=True, help="MP4 file to write")
         command.set_defaults(handler=handler)
+
+    framing = commands.add_parser(
+        "framing", help="check that the whole body stayed in the picture of an analysed session"
+    )
+    framing.add_argument("session", type=Path, help="session directory")
+    framing.add_argument("--camera-id", help="camera of the session, if it has several")
+    framing.add_argument(
+        "--margin",
+        type=float,
+        default=DEFAULT_MARGIN,
+        help="border to keep free, as a share of the shorter image side",
+    )
+    framing.add_argument(
+        "--min-score", type=float, default=0.3, help="minimum keypoint confidence to use"
+    )
+    framing.set_defaults(handler=run_framing)
 
     retention = commands.add_parser(
         "retention", help="list sessions past their retention date, and delete them"
@@ -311,7 +347,15 @@ def run_record(args: argparse.Namespace) -> int:
     """Record a session, make its MP4 and print what was stored."""
     movement = Movement(args.discipline, args.label, args.planned_reps)
     session_id = new_session_id(movement, datetime.now(UTC))
-    plan = SessionPlan(args.data_root, session_id, args.consent_id, movement, args.seconds)
+    plan = SessionPlan(
+        args.data_root,
+        session_id,
+        args.consent_id,
+        movement,
+        args.seconds,
+        camera_distance_m=args.camera_distance_m,
+        camera_height_m=args.camera_height_m,
+    )
     source, settings = create_source(args, session_id)
     live = create_live_analysis(args) if args.model is not None else None
     stop = threading.Event()
@@ -571,17 +615,78 @@ def write_outputs(
 
 def run_view(args: argparse.Namespace) -> int:
     """Open the interactive replay viewer."""
-    play(args.video, SessionData.load(args.poses, args.angles), args.min_score)
+    with stored_replay(args) as (frames, data):
+        play(frames, data, args.min_score)
     return 0
 
 
 def run_render(args: argparse.Namespace) -> int:
     """Render the replay view of every frame to a video file."""
-    count = render_video(
-        args.video, SessionData.load(args.poses, args.angles), args.out, args.min_score
-    )
+    with stored_replay(args) as (frames, data):
+        count = render_video(frames, data, args.out, args.min_score)
     print(f"wrote {count} frames to {args.out}")
     return 0
+
+
+def run_framing(args: argparse.Namespace) -> int:
+    """Report keypoints that came too close to the image border, with their frame IDs."""
+    manifest = SessionManifest.load(session_layout.manifest_path(args.session))
+    camera = find_camera(manifest, args.camera_id)
+    poses_path, _ = latest_results(args.session, manifest, camera.camera_id)
+    report = check_framing(
+        read_pose2d(poses_path),
+        (camera.width, camera.height),
+        margin=args.margin,
+        min_score=args.min_score,
+    )
+    print(f"camera distance {camera.distance_m} m, height {camera.height_m} m")
+    if report.frames == 0:
+        print("no subject was found in any frame")
+        return 1
+    affected = report.affected_frame_ids
+    print(f"{len(affected)} of {report.frames} frames have a body part at the image border")
+    for problem, by_keypoint in (
+        ("near the border", report.near_edge),
+        ("possibly cut off", report.cut_off),
+    ):
+        for name, ids in by_keypoint.items():
+            print(f"  {name} {problem}: {len(ids)} frames, first {ids[0]}, last {ids[-1]}")
+    if affected:
+        print("move the camera back or re-aim it, and record again")
+    return 1 if affected else 0
+
+
+def latest_results(session: Path, manifest: SessionManifest, camera_id: str) -> tuple[Path, Path]:
+    """Pose and angle files of a session's latest offline run."""
+    offline = [run for run in manifest.runs if run.mode == "offline"]
+    if not offline:
+        raise SystemExit(f"{session.name} has no offline run; run kinlab analyze first")
+    root, model_id = session.resolve().parents[1], offline[-1].model_id
+    return (
+        session_layout.pose2d_path(root, manifest.session_id, camera_id, model_id),
+        session_layout.angles_path(root, manifest.session_id, camera_id, model_id),
+    )
+
+
+@contextmanager
+def stored_replay(args: argparse.Namespace) -> Iterator[tuple[Frames, SessionData]]:
+    """Open the frames and stored results that `kinlab view` or `render` was asked for."""
+    if (args.poses is None) != (args.angles is None):
+        raise SystemExit("give both --poses and --angles, or neither")
+    if args.input.is_dir():
+        manifest = SessionManifest.load(session_layout.manifest_path(args.input))
+        camera_id = find_camera(manifest, args.camera_id).camera_id
+        poses, angles = args.poses, args.angles
+        if poses is None:
+            poses, angles = latest_results(args.input, manifest, camera_id)
+        raw = session_layout.raw_dir(args.input, camera_id)
+        yield SessionFrames(raw), SessionData.load(poses, angles)
+        return
+    if args.poses is None:
+        raise SystemExit("a video needs --poses and --angles")
+    data = SessionData.load(args.poses, args.angles)
+    with VideoFrames(args.input, *identity(data)) as frames:
+        yield frames, data
 
 
 def run_retention(args: argparse.Namespace) -> int:
