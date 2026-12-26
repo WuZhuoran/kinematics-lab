@@ -1,8 +1,9 @@
 # Record a session
 
-Status: Verified with synthetic frames on x86 and on the Jetson Orin Nano Super,
-JetPack 7.2.2, 2026-12-25
-([#24](https://github.com/WuZhuoran/kinematics-lab/issues/24)).
+Status: Verified on the Jetson Orin Nano Super, JetPack 7.2.2, 2026-12-25, with a
+Nicla Vision over USB for 10 minutes
+([#42](https://github.com/WuZhuoran/kinematics-lab/issues/42)). The camera images
+were replaced by a clip before they were stored, because no consent was on file.
 
 `kinlab record` stores every frame of a camera with its identity and
 timestamps, so poses and angles can always be traced back to the original image.

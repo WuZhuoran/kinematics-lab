@@ -23,8 +23,21 @@ decoder (`nvv4l2decoder`), and `/dev/v4l2-nvenc` doesn't exist. Options consider
 - **Raw pixels in chunk files.** Almost no CPU, exact pixels and easy random
   access, at the cost of disk space.
 
-The CPU cost of the encoders on this board is measured in
-[#12](https://github.com/WuZhuoran/kinematics-lab/issues/12).
+Measured at 1920 × 1080 on the Jetson Orin Nano Super in MAXN SUPER mode, with
+FFmpeg 6.1.1 on six cores and frames of a local clip scaled up
+([#12](https://github.com/WuZhuoran/kinematics-lab/issues/12)):
+
+| Format | Fastest rate | CPU cores needed for 30 FPS | Size per frame |
+| --- | --- | --- | --- |
+| H.264, x264 `ultrafast` (lossy) | 205 FPS | 0.7 | 32 kB |
+| H.264, x264 `medium` (lossy) | 26 FPS | 6.0 | 13 kB |
+| MPEG-4 (lossy) | 191 FPS | 0.5 | 21 kB |
+| FFV1, BGR (lossless) | 51 FPS | 2.5 | 361 kB |
+| Raw BGR | 323 FPS | 0.05 | 6,221 kB |
+
+Lossless video needs about five of the six cores at 60 FPS and leaves too little
+for inference. A scaled-up clip compresses better than real sensor noise, so
+these sizes are optimistic.
 
 ## Decision
 
@@ -48,5 +61,10 @@ The CPU cost of the encoders on this board is measured in
 - Replay is pixel-identical, so analysis results can be reproduced.
 - Compressing old sessions losslessly would save space. It can be added later
   without changing how frames are identified.
+- The recorder keeps up with the planned FLIR rate: 36,001 synthetic frames of
+  1920 × 1080 at 60 FPS (124 MB/s) in 10 minutes, with at most 2 of 129 buffered
+  frames. A stall of the SSD of up to 30 s
+  ([#114](https://github.com/WuZhuoran/kinematics-lab/issues/114)) could still
+  fill the buffer at that rate.
 - If the whole machine loses power, the chunks remain but the index of that
   session is lost.
