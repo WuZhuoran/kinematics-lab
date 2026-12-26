@@ -128,7 +128,8 @@ def _filled(xy: np.ndarray, sc: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return xy[idx], np.where(valid[:, None], sc, 0.0)
 
 
-def run_lifters(items: list[tuple[str, str]], methods: list[str]) -> None:
+def run_lifters(items: list[tuple[str, str]], methods: list[str], step: int) -> None:
+    """Lift every view's whole 2D sequence; keep the output on the scored frames only."""
     for name in [m for m in LIFTERS if m in methods]:
         model = None
         for category, seq in items:
@@ -137,13 +138,15 @@ def run_lifters(items: list[tuple[str, str]], methods: list[str]) -> None:
                 continue
             model = model or LIFTERS[name]()
             d = np.load(CACHE / f"{category}_{seq}_2d.npz")
+            gt = load_ground_truth(ROOT / category / f"{category}_{seq}_GT.mat")
+            only = np.array([t for t in range(0, len(gt), step) if not np.isnan(gt[t]).any()])
             cameras = [load_camera(ROOT / category / f"Calib_Cam{v}.mat") for v in range(3)]
-            out = []
+            out = np.full((3, len(gt), 12, 3), np.nan, np.float32)
             for v in range(3):
                 xy, sc = _filled(d["xy"][v], d["score"][v])
                 flat = undistort(cameras[v], xy.reshape(-1, 2)).reshape(xy.shape)
-                out.append(model.lift(np.nan_to_num(flat), sc, (512, 384)))
-            np.savez(path, joints=np.stack(out).astype(np.float32))
+                out[v, only] = model.lift(np.nan_to_num(flat), sc, (512, 384), only=only)
+            np.savez(path, joints=out)
         del model
         gc.collect()
 
@@ -269,7 +272,7 @@ def main() -> int:
             print(f"2D {category} {seq}", flush=True)
     del estimator
     gc.collect()
-    run_lifters(items, args.methods)
+    run_lifters(items, args.methods, args.step)
     run_image_models(items, args.methods, args.step)
     write_result(
         "mono3d_mads" + ("_quick" if args.quick else ""),

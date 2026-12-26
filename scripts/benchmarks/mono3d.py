@@ -110,10 +110,21 @@ class FMPose3D:
         self._model.load_state_dict(torch.load(path, map_location="cpu", weights_only=True))
         self._model.cuda().eval()
 
-    def lift(self, xy: np.ndarray, score: np.ndarray, size: tuple[int, int]) -> np.ndarray:
-        """(T, 17, 2) COCO pixels and (T, 17) scores; returns (T, 12, 3) in NAMES order."""
+    def lift(
+        self,
+        xy: np.ndarray,
+        score: np.ndarray,
+        size: tuple[int, int],
+        only: np.ndarray | None = None,
+    ) -> np.ndarray:
+        """(T, 17, 2) COCO pixels and (T, 17) scores; returns (T or len(only), 12, 3).
+
+        Each frame is lifted on its own; `only` restricts the output to those frames.
+        """
         torch = self._torch
         h36m, _ = coco_to_h36m(xy, score)
+        if only is not None:
+            h36m = h36m[only]
         c = torch.from_numpy(_normalize(h36m, *size).astype(np.float32))[:, None].cuda()
         torch.manual_seed(0)
         out = []
@@ -130,49 +141,48 @@ class FMPose3D:
 
 
 class MotionAGFormer:
-    """MotionAGFormer-XS on a centred 27-frame window, flip averaged, as its demo."""
+    """MotionAGFormer-XS on a centred 27-frame window, flip averaged, as its demo.
+
+    Runs the ONNX export of spec 07 as a TensorRT engine (FP32 with TF32), which is
+    several times faster than eager PyTorch on the Orin for a window per frame.
+    """
 
     name = "motionagformer-xs"
 
     def __init__(self) -> None:
-        import torch
+        onnx = CANDIDATES / "pose3d-lifting/motionagformer-xs-h36m/motionagformer-xs-h36m-27f.onnx"
+        self._engine = _engine(onnx)
 
-        sys.path.insert(0, str(SRC / "MotionAGFormer"))
-        from model.MotionAGFormer import MotionAGFormer as Net
-
-        self._torch = torch
-        self._model = Net(
-            n_layers=12, dim_in=3, dim_feat=64, dim_rep=512, dim_out=3, mlp_ratio=4,
-            act_layer=torch.nn.GELU, attn_drop=0.0, drop=0.0, drop_path=0.0,
-            use_layer_scale=True, layer_scale_init_value=1e-5, use_adaptive_fusion=True,
-            num_heads=8, qkv_bias=False, qkv_scale=None, hierarchical=False, num_joints=17,
-            use_temporal_similarity=True, temporal_connection_len=1, use_tcn=False,
-            graph_only=False, neighbour_num=2, n_frames=27,
-        )  # fmt: skip
-        path = CANDIDATES / "pose3d-lifting/motionagformer-xs-h36m/motionagformer-xs-h36m.pth.tr"
-        state = torch.load(path, map_location="cpu", weights_only=False)["model"]
-        self._model.load_state_dict({k.removeprefix("module."): v for k, v in state.items()})
-        self._model.cuda().eval()
-
-    def lift(self, xy: np.ndarray, score: np.ndarray, size: tuple[int, int]) -> np.ndarray:
-        """(T, 17, 2) COCO pixels and (T, 17) scores; returns (T, 12, 3) in NAMES order.
+    def lift(
+        self,
+        xy: np.ndarray,
+        score: np.ndarray,
+        size: tuple[int, int],
+        only: np.ndarray | None = None,
+    ) -> np.ndarray:
+        """(T, 17, 2) COCO pixels and (T, 17) scores; returns (T or len(only), 12, 3).
 
         Frame t uses frames t-13 to t+13 (edges repeated): an offline result, with 13
-        frames of look-ahead.
+        frames of look-ahead. `only` restricts the output to those frame indices.
         """
-        torch = self._torch
         h36m, s36 = coco_to_h36m(xy, score)
         x = np.concatenate([_normalize(h36m, *size), s36[..., None]], -1).astype(np.float32)
         pad = np.concatenate([np.repeat(x[:1], 13, 0), x, np.repeat(x[-1:], 13, 0)])
-        windows = np.stack([pad[i : i + 27] for i in range(len(x))])
         out = []
-        with torch.no_grad():
-            for i in range(0, len(windows), 64):
-                b = torch.from_numpy(windows[i : i + 64]).cuda()
-                y = (self._model(b) + _flip(self._model(_flip(b)))) / 2
-                out.append(y[:, 13].cpu().numpy())
-        p = np.concatenate(out)
+        for i in range(len(x)) if only is None else only:
+            window = pad[i : i + 27][None]
+            plain = self._engine(window)[0]
+            flipped = _flip_np(self._engine(_flip_np(window))[0])
+            out.append(((plain + flipped) / 2)[0, 13])
+        p = np.stack(out)
         return (p - p[:, :1])[:, H36M_IDX]
+
+
+def _flip_np(x: np.ndarray) -> np.ndarray:
+    x = x.copy()
+    x[..., 0] *= -1
+    x[..., H36M_LEFT + H36M_RIGHT, :] = x[..., H36M_RIGHT + H36M_LEFT, :]
+    return x
 
 
 def _engine(onnx: Path):

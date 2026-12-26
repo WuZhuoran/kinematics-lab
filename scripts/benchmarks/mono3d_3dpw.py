@@ -149,9 +149,15 @@ def main() -> int:
                 continue
             model = model or LIFTERS[name]()
             d = np.load(CACHE / f"{seq['name']}_2d.npz")
-            out = [model.lift(*_filled(d["xy"][a], d["score"][a]), tuple(d["size"]))
-                   for a in range(len(seq["actors"]))]  # fmt: skip
-            np.savez(path, joints=np.stack(out).astype(np.float32))
+            out = np.full((len(seq["actors"]), seq["frames"], 12, 3), np.nan, np.float32)
+            for a, actor in enumerate(seq["actors"]):
+                only = np.array(
+                    [t for t in range(0, seq["frames"], args.frame_step) if actor["valid"][t]]
+                )
+                if len(only):
+                    xy, sc = _filled(d["xy"][a], d["score"][a])
+                    out[a, only] = model.lift(xy, sc, tuple(d["size"]), only=only)
+            np.savez(path, joints=out)
         del model
         gc.collect()
 
