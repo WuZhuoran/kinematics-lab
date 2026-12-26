@@ -48,11 +48,16 @@ run() {
   # The health log reads the power mode from this file.
   local power=()
   [[ -f /var/lib/nvpmodel/status ]] && power=(-v /var/lib/nvpmodel:/var/lib/nvpmodel:ro)
+  # On the Jetson's own desktop, let windows such as `kinlab view` open on its screen.
+  local display=()
+  if [[ "${DISPLAY:-}" == :* && -d /tmp/.X11-unix ]]; then
+    display=(-e DISPLAY -v /tmp/.X11-unix:/tmp/.X11-unix:ro)
+  fi
   # Run as the calling user so files written under $data stay theirs; caches go to /tmp.
   docker run --rm "${tty[@]}" --runtime nvidia \
     --user "$(id -u):$(id -g)" -e HOME=/tmp/kinlab-home -e YOLO_CONFIG_DIR=/tmp/kinlab-home/ultralytics \
     --ipc=host --ulimit memlock=-1 --ulimit stack=67108864 \
-    "${trt[@]}" "${nicla[@]}" "${power[@]}" \
+    "${trt[@]}" "${nicla[@]}" "${power[@]}" "${display[@]}" \
     -e KINLAB_TEST_CLIP="${KINLAB_TEST_CLIP:-}" -e KINLAB_NICLA_PORT="$nicla_port" \
     -v "$repo:/workspace/kinematics-lab" \
     -v "$data:/data" \

@@ -65,6 +65,28 @@ def test_a_live_session_stores_all_frames_and_accounts_for_every_inference(
     assert len(list(session.glob("derived/file-01/pose2d__*__live.parquet"))) == 1
 
 
+def test_a_session_recorded_with_a_window_is_the_same_as_one_without(
+    tmp_path, video, fake_model, monkeypatch
+):
+    write_register(tmp_path)
+    shown = []
+    monkeypatch.setenv("DISPLAY", ":99")
+    monkeypatch.setattr(cv2, "namedWindow", lambda *_: None)
+    monkeypatch.setattr(cv2, "imshow", lambda _, canvas: shown.append(canvas.shape))
+    monkeypatch.setattr(cv2, "waitKey", lambda _: -1)
+    monkeypatch.setattr(cv2, "getWindowProperty", lambda *_: 1.0)
+    monkeypatch.setattr(cv2, "destroyAllWindows", lambda: None)
+
+    status = record(tmp_path, video, "--show", "--model", fake_model, "--weights-dir", "x")
+
+    assert status == 0
+    assert shown
+    [session] = (tmp_path / "sessions").iterdir()
+    assert len(RawFrameReader(session / "raw" / "file-01")) == FRAMES
+    report = json.loads((session / "logs" / "performance.json").read_text())
+    assert report["frames_inferred"] + report["frames_discarded"] == FRAMES
+
+
 def test_a_session_keeps_json_logs_of_the_application_and_the_machine(tmp_path, video, caplog):
     caplog.set_level(logging.INFO)
     write_register(tmp_path)
