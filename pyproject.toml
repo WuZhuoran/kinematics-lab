@@ -11,6 +11,7 @@ dependencies = [
     "numpy>=1.26",
     "opencv-python>=4.10",
     "pyarrow>=19",
+    "pyyaml>=6.0",
 ]
 
 [project.scripts]
@@ -62,7 +63,7 @@ packages = ["kinematics_lab"]
 # Packages without type information. The optional extras are imported lazily.
 module = [
     "ultralytics", "ultralytics.*", "rtmlib", "rtmlib.*", "pyarrow", "pyarrow.*",
-    "tensorrt", "tensorrt.*", "torch", "torch.*",
+    "tensorrt", "tensorrt.*", "torch", "torch.*", "yaml",
 ]
 ignore_missing_imports = true
 follow_imports = "skip"

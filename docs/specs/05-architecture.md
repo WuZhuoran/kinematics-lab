@@ -122,24 +122,26 @@ class CameraSource(Protocol):
 | `VideoFileSource` | Video files | Frame index | Optional real-time pacing using the container's timestamps |
 | `RecordedSessionSource` | Sessions made by `kinlab record` | Original recorded IDs, with the original drops | Original timestamps, clock name and pixels; optional real-time pacing |
 | `NiclaSource` | USB serial by default, or TCP over Wi-Fi as a backup, with `scripts/nicla/main.py` on the board ([guide](../development/nicla-vision.md)) | Host counter offset by the frame counter the Nicla script sends | Reconnect with logged gap |
-| `SpinnakerSource` | PySpin USB3/GigE | Device `FrameID` + host counter | Read-back of ExposureTime, Gain, BalanceRatio, AcquisitionFrameRate, TriggerMode |
+| `SpinnakerSource` | PySpin over USB 3, in the image `kinlab:jetson-flir` | Camera timestamps, because the device `FrameID` shows no gap when frames are lost | Read-back of exposure, gain, frame rate, size and trigger mode; reconnect with logged gap ([guide](../development/flir-cameras.md)) |
 
 ### 5.3 `CameraSettings` profile (YAML)
 
+For the FLIR cameras, in `kinematics_lab/config/camera_profile.py`
+([guide](../development/flir-cameras.md#reuse-settings)). Unknown keys are refused.
+
 ```yaml
-profile: flir_front_dojang_v1
-camera_model: "TBD (Phase 0)"
-pixel_format: BayerRG8
-width: 1440
-height: 1080
-offset_x: 0
-offset_y: 0
-acquisition_frame_rate: 60.0     # provisional
-exposure_us: 1500                # short exposure to limit motion blur (provisional)
-gain_db: 6.0
-white_balance: {mode: off, red: 1.45, blue: 1.80}
-trigger: {mode: off, source: Line0, activation: RisingEdge}   # Phase 3 ready
+profile: side_v1
+camera: flir
+pixel_format: Mono8
+width: 1224
+height: 1024
+frame_rate: 60.0
+exposure_us: 2000.0     # or auto
+gain_db: 12.0           # or auto
 ```
+
+There is no white balance, because the cameras are monochrome. Trigger settings follow with
+[#47](https://github.com/WuZhuoran/kinematics-lab/issues/47).
 
 ### 5.4 `PoseEstimator` and `PoseFrame`
 

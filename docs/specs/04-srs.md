@@ -24,7 +24,7 @@ Architecture details: `05-architecture.md`.
 | SRS-CAP-004 | `timestamp_ns` shall come from a single host monotonic clock (`CLOCK_MONOTONIC`) for all sources; device timestamps, when available, shall be stored in addition. | URS-013 | T | 1 |
 | SRS-CAP-005 | The system shall provide a `VideoFileSource` that re-emits recorded frames with their **original** `frame_id` and `timestamp_ns`. | URS-010, URS-025 | T | 1 |
 | SRS-CAP-006 | The system shall provide a `NiclaSource` that receives the Nicla Vision stream over USB by default, and over Wi-Fi on the local network as a backup. | URS-004 | T, D | 1 |
-| SRS-CAP-007 | The system shall provide a `SpinnakerSource` (PySpin) supporting continuous acquisition, exposure, gain, white balance, pixel format, ROI and frame rate. | URS-005 | T | 2 |
+| SRS-CAP-007 | The system shall provide a `SpinnakerSource` (PySpin) supporting continuous acquisition, exposure, gain, white balance (colour cameras only), pixel format, ROI and frame rate. | URS-005 | T | 2 |
 | SRS-CAP-008 | `SpinnakerSource` shall support hardware-trigger mode configuration (for Phase 3), even if only tested with one camera. | URS-F01 | T | 2 |
 | SRS-CAP-009 | Camera settings shall be saved to and loaded from named settings profiles (YAML); the applied (read-back) values shall be stored in the session manifest. | URS-006 | T | 2 |
 | SRS-CAP-010 | The live pipeline shall be identical for all sources downstream of `CameraSource`. | URS-007 | I, T | 1–2 |

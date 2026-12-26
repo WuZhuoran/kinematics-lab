@@ -56,6 +56,7 @@ class SessionPlan:
     max_duration_s: float
     camera_distance_m: float | None = None
     camera_height_m: float | None = None
+    settings_profile: str | None = None
 
 
 @dataclass(frozen=True)
@@ -123,6 +124,7 @@ def record_session(
                     CameraRecord.from_info(info),
                     distance_m=plan.camera_distance_m,
                     height_m=plan.camera_height_m,
+                    settings_profile=plan.settings_profile,
                 ),
             ),
         )

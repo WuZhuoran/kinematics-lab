@@ -178,7 +178,7 @@ def play(frames: Frames, data: SessionData, min_score: float) -> None:
 def render_packet(packet: FramePacket, data: SessionData, min_score: float) -> np.ndarray:
     """Return `render_frame` for a frame, looked up by the identity it carries."""
     key = (packet.session_id, packet.camera_id, packet.frame_id)
-    return render_frame(packet.image, key, packet.timestamp_ns, data, min_score)
+    return render_frame(packet.bgr(), key, packet.timestamp_ns, data, min_score)
 
 
 def jump_target(repetitions: Sequence[Repetition], frame_id: int, *, forward: bool) -> int:

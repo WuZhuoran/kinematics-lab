@@ -1,0 +1,29 @@
+# Adds Teledyne's Spinnaker SDK and PySpin to the project image (decision 0013).
+#
+# Build on the Jetson with:
+#   scripts/jetson/kinlab-docker.sh build-flir
+#
+# The build context holds the files you downloaded from Teledyne. Their licence
+# forbids passing them on, so never push this image to a registry.
+ARG BASE_IMAGE=kinlab:jetson
+FROM ${BASE_IMAGE}
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libusb-1.0-0 libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY . /tmp/flir-sdk/
+# The package refuses to install unless the licence was accepted; the build script asks.
+# PySpin asks for NumPy 2 but also works with this image's NumPy 1.26.
+ARG FLIR_LICENSE_ACCEPTED=false
+RUN echo "libgentl libspinnaker/accepted-flir-eula boolean ${FLIR_LICENSE_ACCEPTED}" | debconf-set-selections \
+    && DEBIAN_FRONTEND=noninteractive dpkg -i /tmp/flir-sdk/*.deb \
+    && pip install --no-deps /tmp/flir-sdk/*.whl \
+    && rm -r /tmp/flir-sdk
+
+# Turn usage data collection off for the home directory that kinlab-docker.sh sets.
+RUN mkdir -p /tmp/kinlab-home/.config/spinnaker/logs \
+    && printf '<?xml version="1.0" encoding="utf-8"?>\n<PrivacyConfig>\n<Disabled>true</Disabled>\n</PrivacyConfig>\n' \
+        > /tmp/kinlab-home/.config/spinnaker/privacy.xml \
+    && chmod -R a+rwX /tmp/kinlab-home \
+    && python -c "import PySpin"
