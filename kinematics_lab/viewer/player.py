@@ -201,21 +201,25 @@ def repetition_label(repetitions: Sequence[Repetition], frame_id: int) -> str:
 
 def _angle_panel(height: int, data: SessionData, key: FrameKey, now_s: float) -> np.ndarray:
     panel = np.full((height, PANEL_WIDTH, 3), 24, dtype=np.uint8)
-    _text(panel, "Angles (2D image plane, deg)", (12, 28), 0.55)
-    raw = {a.name: a for a in data.angles.get(key, [])}
+    draw_angles(panel, data.angles.get(key, []))
+    draw_text(panel, repetition_label(data.repetitions, key[2]), (270, 28), 0.5)
+    _plot(panel, data, now_s, top=60 + 4 * 26 + 10)
+    return panel
+
+
+def draw_angles(panel: np.ndarray, angles: Sequence[AngleValue]) -> None:
+    """List every angle at the top of a panel, with the reason if it has no value."""
+    draw_text(panel, "Angles (2D image plane, deg)", (12, 28), 0.55)
+    by_name = {angle.name: angle for angle in angles}
     for row, name in enumerate(ANGLE_NAMES):
-        y = 60 + row * 26
-        angle = raw.get(name)
+        angle = by_name.get(name)
         if angle is None:
             label = f"{name:<15} no subject"
         elif angle.value_deg is None:
             label = f"{name:<15} invalid ({angle.reason})"
         else:
             label = f"{name:<15} {angle.value_deg:6.1f}"
-        _text(panel, label, (12, y), 0.5, _COLOURS[name])
-    _text(panel, repetition_label(data.repetitions, key[2]), (270, 28), 0.5)
-    _plot(panel, data, now_s, top=60 + 4 * 26 + 10)
-    return panel
+        draw_text(panel, label, (12, 60 + row * 26), 0.5, _COLOURS[name])
 
 
 def _plot(panel: np.ndarray, data: SessionData, now_s: float, top: int) -> None:
@@ -225,11 +229,11 @@ def _plot(panel: np.ndarray, data: SessionData, now_s: float, top: int) -> None:
     for degrees in (0, 90, 180):
         y = round(bottom - (degrees - low) / (high - low) * (bottom - top))
         cv2.line(panel, (left, y), (right, y), (50, 50, 50), 1)
-        _text(panel, str(degrees), (4, y + 4), 0.4)
+        draw_text(panel, str(degrees), (4, y + 4), 0.4)
     centre = (left + right) // 2
     cv2.line(panel, (centre, top), (centre, bottom), (200, 200, 200), 1)
-    _text(panel, f"-{WINDOW_S / 2:.0f} s", (left, bottom + 18), 0.4)
-    _text(panel, f"+{WINDOW_S / 2:.0f} s", (right - 36, bottom + 18), 0.4)
+    draw_text(panel, f"-{WINDOW_S / 2:.0f} s", (left, bottom + 18), 0.4)
+    draw_text(panel, f"+{WINDOW_S / 2:.0f} s", (right - 36, bottom + 18), 0.4)
     if data.series_t_s.size == 0:
         return
     in_window = np.abs(data.series_t_s - now_s) <= WINDOW_S / 2
@@ -247,11 +251,12 @@ def _plot(panel: np.ndarray, data: SessionData, now_s: float, top: int) -> None:
                 cv2.polylines(panel, [points], False, _COLOURS[name], 1, cv2.LINE_AA)
 
 
-def _text(
+def draw_text(
     image: np.ndarray,
     text: str,
     origin: tuple[int, int],
     scale: float,
     colour: tuple[int, int, int] = (230, 230, 230),
 ) -> None:
+    """Write one line of text on an image, in place."""
     cv2.putText(image, text, origin, cv2.FONT_HERSHEY_SIMPLEX, scale, colour, 1, cv2.LINE_AA)

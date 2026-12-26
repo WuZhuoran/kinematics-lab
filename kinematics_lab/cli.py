@@ -9,7 +9,7 @@ import os
 import signal
 import threading
 from collections.abc import Iterator, Sequence
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
@@ -58,7 +58,7 @@ from kinematics_lab.recording.manifest import (
     new_session_id,
 )
 from kinematics_lab.recording.report import measure_performance, save_performance
-from kinematics_lab.recording.session import SessionPlan, record_session
+from kinematics_lab.recording.session import RecordedSession, SessionPlan, record_session
 from kinematics_lab.recording.transcode import transcode
 from kinematics_lab.storage import session_layout
 from kinematics_lab.storage.consent import ConsentError
@@ -83,6 +83,7 @@ from kinematics_lab.viewer.differences import (
     render_differences,
 )
 from kinematics_lab.viewer.frames import Frames, SessionFrames, VideoFrames
+from kinematics_lab.viewer.live_view import DisplayError, LiveView, run_with_window
 from kinematics_lab.viewer.overlay import draw_pose_frame
 from kinematics_lab.viewer.player import SessionData, identity, play, render_video
 
@@ -153,6 +154,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     live.add_argument(
         "--slow-after", type=float, default=0.0, help="seconds before --slow-inference-ms applies"
+    )
+    record.add_argument(
+        "--show",
+        action="store_true",
+        help="open a window with the camera, skeleton, angles and frame rates; q stops recording",
     )
     record.set_defaults(handler=run_record)
 
@@ -479,16 +485,17 @@ def run_record(args: argparse.Namespace) -> int:
     stop = threading.Event()
     for signal_number in (signal.SIGINT, signal.SIGTERM):
         signal.signal(signal_number, lambda *_: stop.set())
+    view = LiveView(source.stats, live, min_score=args.min_score) if args.show else None
+    on_frame = view.submit if view is not None else live.submit if live is not None else None
+    uses = frozenset({"recording"} if live is None else {"recording", "analysis"})
+
+    def record() -> RecordedSession:
+        return record_session(source, settings, plan, uses=uses, on_frame=on_frame, stop=stop)
+
     try:
-        if live is None:
-            session = record_session(source, settings, plan, stop=stop)
-        else:
-            uses = frozenset({"recording", "analysis"})
-            with live:
-                session = record_session(
-                    source, settings, plan, uses=uses, on_frame=live.submit, stop=stop
-                )
-    except (ConsentError, DiskSpaceError, CaptureError) as error:
+        with live or nullcontext():
+            session = record() if view is None else run_with_window(view, record, stop)
+    except (ConsentError, DiskSpaceError, CaptureError, DisplayError) as error:
         print(f"not recorded: {error}")
         return 1
     camera, stored = session.manifest.cameras[0], session.recorder

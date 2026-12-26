@@ -41,6 +41,7 @@ class LiveAnalysis:
         stats: Counters over `frames`.
         latencies_ms: Receipt to result, for frames stamped by the host clock.
         finished_ns: When each result was ready.
+        latest: The newest result with the frame it belongs to, for a live display.
     """
 
     def __init__(
@@ -65,6 +66,7 @@ class LiveAnalysis:
         self.stats = OfflineRunStats()
         self.latencies_ms: list[float] = []
         self.finished_ns: list[int] = []
+        self.latest: tuple[FramePacket, AnalyzedFrame] | None = None
 
     @property
     def discarded_frame_ids(self) -> list[int]:
@@ -114,9 +116,9 @@ class LiveAnalysis:
                 started_ns = self._clock()
             if self._extra_delay_s is not None:
                 self._sleep(self._extra_delay_s((self._clock() - started_ns) / 1e9))
-            self.frames.append(
-                analyze_frame(packet, self._estimator, selector, self.stats, self._min_score)
-            )
+            analyzed = analyze_frame(packet, self._estimator, selector, self.stats, self._min_score)
+            self.frames.append(analyzed)
+            self.latest = (packet, analyzed)
             finished_ns = self._clock()
             self.finished_ns.append(finished_ns)
             self.stats.wall_s = (finished_ns - started_ns) / 1e9

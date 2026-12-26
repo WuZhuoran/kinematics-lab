@@ -44,6 +44,13 @@ timestamps, so poses and angles can always be traced back to the original image.
      --weights-dir /data/models --device cuda:0 --tensorrt
    ```
 
+   To watch the recording, add `--show` and run the command in a terminal on the
+   Jetson's own desktop, not over SSH. A window shows the newest analysed frame
+   with its skeleton and 2D angles, and for the last 2 seconds the frame rates of
+   the camera and of inference and the latency. Next to them are the frames that the
+   camera dropped and that inference skipped so far. Press `q` to stop recording.
+   Closing the window doesn't stop it.
+
 2. Check the recording. This reads every frame and prints the frame IDs and the
    drops; add `--realtime` for the original pace:
 
@@ -118,6 +125,7 @@ The MP4 plays at the mean frame rate. Measure on the raw frames, not on the MP4.
 
 | Message | Cause and fix |
 | --- | --- |
+| `not recorded: DISPLAY is not set ...` | `--show` needs a screen. Run the command on the Jetson's desktop, or leave out `--show`. |
 | `not recorded: consent ...` | The register has no valid row for this ID. The message gives the reason; the data steward corrects the register. |
 | `not recorded: recording needs ... GB` | The planned duration doesn't fit. Free some space or lower `--seconds`. |
 | `recording overrun: ... frames wait for the disk` | The disk is slower than the camera. No frame is lost yet. Stop other programs that write to the disk. |
@@ -134,6 +142,7 @@ flowchart LR
     recorder --> disk[Chunks and frames.parquet]
     capture --> live[Live queue, keeps the newest 2]
     live --> inference[Pose estimation]
+    inference -.->|newest result, --show| window[Window]
 ```
 
 The recorder runs in its own process and doesn't share Python's global lock with
