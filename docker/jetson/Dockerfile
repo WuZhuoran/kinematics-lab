@@ -10,9 +10,10 @@
 ARG BASE_IMAGE=nvcr.io/nvidia/pytorch:25.08-py3@sha256:ace9a848c0ae543317e3c4763b6b4248961c47902625abfe3c77a0fb931c50fb
 FROM ${BASE_IMAGE}
 
-# OpenCV's wheels need X client libraries, which the base image leaves out.
+# OpenCV's wheels need X client libraries, which the base image leaves out;
+# libsm6 is for its windows.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libgl1 libxcb1 \
+    && apt-get install -y --no-install-recommends libgl1 libsm6 libxcb1 \
     && rm -rf /var/lib/apt/lists/*
 
 # OpenCV 4.12 and newer require NumPy 2, so stay on 4.11.
