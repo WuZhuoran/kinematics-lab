@@ -46,6 +46,13 @@ from kinematics_lab.capture.nicla_source import (
 )
 from kinematics_lab.capture.session_source import RecordedSessionSource, find_camera
 from kinematics_lab.geometry.angles import ANGLE_NAMES, CONVENTION_VERSION
+from kinematics_lab.geometry.calibration import (
+    BoardDetector,
+    CalibrationError,
+    CharucoBoard,
+    calibrate,
+    spread,
+)
 from kinematics_lab.monitoring.performance import PerformanceReport
 from kinematics_lab.pose.loader import create_estimator
 from kinematics_lab.pose.registry import load_registry
@@ -282,6 +289,32 @@ def build_parser() -> argparse.ArgumentParser:
     )
     framing.set_defaults(handler=run_framing)
 
+    board = commands.add_parser("board", help="draw a ChArUco board to print for calibration")
+    add_board_arguments(board)
+    board.add_argument("--dpi", type=int, default=300, help="resolution of the printer")
+    board.add_argument("--out", type=Path, required=True, help="PNG file to write")
+    board.set_defaults(handler=run_board)
+
+    calibration = commands.add_parser(
+        "calibrate", help="measure a camera's focal length and distortion with a ChArUco board"
+    )
+    calibration.add_argument(
+        "inputs",
+        type=Path,
+        nargs="+",
+        help="sessions or videos of the board; with several, each is calibrated on its own "
+        "and the spread is reported",
+    )
+    add_board_arguments(calibration)
+    calibration.add_argument("--camera-id", help="camera name; needed for videos")
+    calibration.add_argument(
+        "--data-root", type=Path, required=True, help="directory to write calibrations/ in"
+    )
+    calibration.add_argument(
+        "--every", type=positive_int, default=5, help="look at every n-th frame"
+    )
+    calibration.set_defaults(handler=run_calibrate)
+
     retention = commands.add_parser(
         "retention", help="list sessions past their retention date, and delete them"
     )
@@ -291,6 +324,27 @@ def build_parser() -> argparse.ArgumentParser:
     )
     retention.set_defaults(handler=run_retention)
     return parser
+
+
+def add_board_arguments(parser: argparse.ArgumentParser) -> None:
+    """Add the options that describe a printed ChArUco board."""
+    board = CharucoBoard()
+    parser.add_argument("--columns", type=int, default=board.columns, help="squares per row")
+    parser.add_argument("--rows", type=int, default=board.rows, help="squares per column")
+    parser.add_argument(
+        "--square-mm", type=float, default=board.square_mm, help="side of a square on the print"
+    )
+    parser.add_argument(
+        "--marker-mm", type=float, default=board.marker_mm, help="side of a marker on the print"
+    )
+
+
+def positive_int(text: str) -> int:
+    """Parse a command-line whole number above zero."""
+    value = int(text)
+    if value < 1:
+        raise argparse.ArgumentTypeError(f"{text} is not a positive number")
+    return value
 
 
 def add_replay_arguments(parser: argparse.ArgumentParser) -> None:
@@ -960,6 +1014,71 @@ def stored_replay(args: argparse.Namespace) -> Iterator[tuple[Frames, SessionDat
     data = load_session_data(args.poses, args.angles, args.repetitions)
     with VideoFrames(args.input, *identity(data)) as frames:
         yield frames, data
+
+
+def run_board(args: argparse.Namespace) -> int:
+    """Draw a board as a PNG file and say how large to print it."""
+    board = CharucoBoard(args.columns, args.rows, args.square_mm, args.marker_mm)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    if not cv2.imwrite(str(args.out), board.image(args.dpi / 25.4)):
+        raise OSError(f"could not write {args.out}")
+    width_mm, height_mm = board.columns * board.square_mm, board.rows * board.square_mm
+    print(f"wrote {args.out}: print it {width_mm:g} x {height_mm:g} mm large, without scaling")
+    print("then measure a square and a marker on the print and pass them to kinlab calibrate")
+    return 0
+
+
+def run_calibrate(args: argparse.Namespace) -> int:
+    """Calibrate a camera from each input, store the results and print their spread."""
+    board = CharucoBoard(args.columns, args.rows, args.square_mm, args.marker_mm)
+    detector = BoardDetector(board)
+    created = f"{datetime.now(UTC):%Y%m%dT%H%M%SZ}"
+    results = []
+    for number, path in enumerate(args.inputs, start=1):
+        source = recorded_or_video(path, args.camera_id)
+        views = []
+        with opened(source, CameraSettings()) as info:
+            for packet in itertools.islice(iter_frames(source), None, None, args.every):
+                view = detector.detect(packet.image)
+                if view is not None:
+                    views.append(view)
+        try:
+            result = calibrate(
+                views,
+                board,
+                (info.width, info.height),
+                calibration_id=f"{info.camera_id}_{created}_{number}",
+                camera_id=info.camera_id,
+                source=path.name,
+            )
+        except CalibrationError as error:
+            print(f"not calibrated: {error}")
+            return 1
+        file = session_layout.calibration_path(args.data_root, result.calibration_id)
+        result.save(file)
+        results.append(result)
+        print(
+            f"{path.name}: fx {result.fx:.1f}, fy {result.fy:.1f}, cx {result.cx:.1f}, "
+            f"cy {result.cy:.1f} px from {result.views} views, "
+            f"reprojection error {result.reprojection_rms_px:.2f} px (fit only, not accuracy)"
+        )
+        print(f"wrote {file}")
+    if len({(r.camera_id, r.width, r.height) for r in results}) > 1:
+        print("no spread: the inputs are from different cameras or image sizes")
+    elif len(results) > 1:
+        print(f"spread over {len(results)} calibrations (mean ? SD):")
+        for name, (mean, deviation) in spread(results).items():
+            print(f"  {name:<3} {mean:10.4g} ? {deviation:.2g}")
+    return 0
+
+
+def recorded_or_video(path: Path, camera_id: str | None) -> CameraSource:
+    """Open a session directory or a video file for calibration."""
+    if path.is_dir():
+        return RecordedSessionSource(path, camera_id=camera_id)
+    if camera_id is None:
+        raise SystemExit(f"{path.name} is a video; name its camera with --camera-id")
+    return VideoFileSource(path, camera_id=camera_id, session_id=path.stem)
 
 
 def run_retention(args: argparse.Namespace) -> int:

@@ -63,6 +63,11 @@ def angles_path(data_root: Path, session_id: str, camera_id: str, model_id: str)
     return derived_dir(data_root, session_id, camera_id) / f"angles__{model_id}.parquet"
 
 
+def calibration_path(data_root: Path, calibration_id: str) -> Path:
+    """Intrinsic calibration of a camera; sessions refer to it by its ID."""
+    return data_root / "calibrations" / f"{calibration_id}.json"
+
+
 def results_path(data_root: Path, session_id: str, run_id: str) -> Path:
     """JSON summary of one analysis run."""
     return session_dir(data_root, session_id) / "derived" / f"results__{run_id}.json"

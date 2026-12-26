@@ -1,0 +1,44 @@
+"""Synthetic photographs of a ChArUco board through a known camera."""
+
+import cv2
+import numpy as np
+
+from kinematics_lab.geometry.calibration import CharucoBoard
+
+IMAGE_SIZE = (640, 480)
+CAMERA = np.array([[800.0, 0.0, 330.0], [0.0, 805.0, 235.0], [0.0, 0.0, 1.0]])
+_PIXELS_PER_MM = 4.0
+
+
+def varied_poses(count: int, seed: int) -> list[tuple[np.ndarray, np.ndarray]]:
+    """Rotation vectors and positions of the board centre in mm, within the picture."""
+    rng = np.random.default_rng(seed)
+    return [
+        (
+            rng.uniform([-0.6, -0.6, -0.4], [0.6, 0.6, 0.4]),
+            rng.uniform([-60, -40, 480], [60, 40, 650]),
+        )
+        for _ in range(count)
+    ]
+
+
+def photograph_board(
+    board: CharucoBoard, rotation: np.ndarray, centre_mm: np.ndarray
+) -> np.ndarray:
+    """Return a (480, 640, 3) image of the board on a grey background."""
+    flat = board.image(_PIXELS_PER_MM)
+    margin = round(board.square_mm * _PIXELS_PER_MM / 2)
+    flat = cv2.copyMakeBorder(flat, *[margin] * 4, cv2.BORDER_CONSTANT, value=255)
+    height, width = flat.shape
+    turn, _ = cv2.Rodrigues(rotation)
+    # Maps pixels of the flat drawing to millimetres on the board, then into the image.
+    to_mm = np.array(
+        [
+            [1 / _PIXELS_PER_MM, 0, -width / 2 / _PIXELS_PER_MM],
+            [0, 1 / _PIXELS_PER_MM, -height / 2 / _PIXELS_PER_MM],
+            [0, 0, 1],
+        ]
+    )
+    homography = CAMERA @ np.column_stack([turn[:, 0], turn[:, 1], centre_mm]) @ to_mm
+    seen = cv2.warpPerspective(flat, homography, IMAGE_SIZE, flags=cv2.INTER_AREA, borderValue=128)
+    return cv2.cvtColor(seen, cv2.COLOR_GRAY2BGR)
