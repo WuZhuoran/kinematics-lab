@@ -1,6 +1,7 @@
 """Command-line entry point: `kinlab`."""
 
 import argparse
+import dataclasses
 import itertools
 import json
 import logging
@@ -17,6 +18,12 @@ import cv2
 import numpy as np
 
 from kinematics_lab import __version__
+from kinematics_lab.analysis.comparison import (
+    RepetitionSummary,
+    mean_and_sd,
+    summarise,
+    time_normalised_curves,
+)
 from kinematics_lab.analysis.framing import DEFAULT_MARGIN, check_framing
 from kinematics_lab.analysis.live import LiveAnalysis
 from kinematics_lab.analysis.offline import AnalyzedFrame, OfflineRunStats, analyze_offline
@@ -53,12 +60,14 @@ from kinematics_lab.storage.pose_store import export_csv, read_pose2d, write_ang
 from kinematics_lab.storage.repetition_store import (
     VIEWS,
     correct_repetition,
+    load_track,
     read_repetitions,
     segment_files,
     write_repetitions,
 )
 from kinematics_lab.storage.retention import audit_log_path, check_retention, delete_session
 from kinematics_lab.tracking.subject_selector import SubjectSelector
+from kinematics_lab.viewer.curves import draw_curves
 from kinematics_lab.viewer.frames import Frames, SessionFrames, VideoFrames
 from kinematics_lab.viewer.overlay import draw_pose_frame
 from kinematics_lab.viewer.player import SessionData, identity, play, render_video
@@ -177,6 +186,12 @@ def build_parser() -> argparse.ArgumentParser:
     for key_frame in KEY_FRAME_NAMES:
         correct.add_argument(f"--{key_frame}", type=int, help=f"frame ID of the {key_frame}")
     correct.set_defaults(handler=run_correct)
+
+    compare = commands.add_parser("compare", help="compare the front kicks of two sessions")
+    compare.add_argument("first", type=Path, help="repetitions JSON file of the first session")
+    compare.add_argument("second", type=Path, help="repetitions JSON file of the second session")
+    compare.add_argument("--out", type=Path, required=True, help="image file for the angle curves")
+    compare.set_defaults(handler=run_compare)
 
     for name, help_text, handler in (
         ("view", "step through a video or session with stored skeletons and angles", run_view),
@@ -673,6 +688,34 @@ def run_correct(args: argparse.Namespace) -> int:
     }
     rep = correct_repetition(args.repetitions, args.rep, changes)
     print(describe_repetition(args.rep, rep))
+    return 0
+
+
+def run_compare(args: argparse.Namespace) -> int:
+    """Print statistics of two sessions and draw their time-normalised curves."""
+    labels, summaries, curves = [], [], []
+    for path in (args.first, args.second):
+        data = read_repetitions(path)
+        track = load_track(path, data)
+        labels.append(f"{data.session_id} ({len(data.repetitions)} kicks)")
+        summaries.append([summarise(track, rep) for rep in data.repetitions])
+        curves.append([time_normalised_curves(track, rep) for rep in data.repetitions])
+    print(f"first:  {labels[0]}\nsecond: {labels[1]}")
+    print("mean ± SD between repetitions, 2D image plane")
+    print(f"{'':<16}{'first':>16}{'second':>16}{'difference':>12}")
+    for field in dataclasses.fields(RepetitionSummary):
+        (mean_1, sd_1), (mean_2, sd_2) = (
+            mean_and_sd([getattr(s, field.name) for s in session]) for session in summaries
+        )
+        print(
+            f"{field.name:<16}{f'{mean_1:.2f} ± {sd_1:.2f}':>16}"
+            f"{f'{mean_2:.2f} ± {sd_2:.2f}':>16}{mean_2 - mean_1:>+12.2f}"
+        )
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    image = draw_curves(list(zip(labels, curves, strict=True)))
+    if not cv2.imwrite(str(args.out), image):
+        raise OSError(f"could not write {args.out}")
+    print(f"wrote {args.out}")
     return 0
 
 

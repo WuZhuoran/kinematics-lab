@@ -2,41 +2,21 @@ from pathlib import Path
 
 import pytest
 
-from kinematics_lab.analysis.offline import AnalyzedFrame
 from kinematics_lab.cli import main
-from kinematics_lab.geometry.angles import compute_angles
-from kinematics_lab.pose.base import PoseFrame
-from kinematics_lab.storage.pose_store import write_angles, write_pose2d
 from kinematics_lab.storage.repetition_store import (
     RepetitionFileError,
     correct_repetition,
     read_repetitions,
 )
-from tests.support.kicks import FRAME_NS, join, kick_curve, rest
-from tests.support.skeletons import side_view_person
+from tests.support.kick_sessions import segment_command, write_session
+from tests.support.kicks import join, kick_curve, rest
 
 
 @pytest.fixture
 def repetitions_file(tmp_path: Path) -> Path:
     """Two kicks taken through storage and `kinlab segment`."""
     kick = kick_curve((0, 24, 44, 90))
-    curve = join(rest(20), kick, rest(20), kick, rest(20))
-    frames = []
-    for i, (hip, knee) in enumerate(zip(*curve, strict=True)):
-        person = side_view_person(hip, knee)
-        pose = PoseFrame("s", "cam", i, i * FRAME_NS, [person], "m@cpu", 1.0)
-        frames.append(
-            AnalyzedFrame("s", "cam", i, i * FRAME_NS, pose, person, compute_angles(person))
-        )
-    write_pose2d(tmp_path / "pose2d.parquet", frames)
-    write_angles(tmp_path / "angles.parquet", frames)
-    assert main(segment_command(tmp_path)) == 0
-    return tmp_path / "repetitions__m@cpu.json"
-
-
-def segment_command(directory: Path) -> list[str]:
-    poses, angles = directory / "pose2d.parquet", directory / "angles.parquet"
-    return ["segment", "--poses", str(poses), "--angles", str(angles), "--view", "side"]
+    return write_session(tmp_path, join(rest(20), kick, rest(20), kick, rest(20)))
 
 
 def test_segmented_kicks_name_their_session_model_and_files(repetitions_file: Path) -> None:

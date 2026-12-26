@@ -5,6 +5,9 @@ from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+
+from kinematics_lab.analysis.comparison import Track
 from kinematics_lab.analysis.repetitions import (
     SEGMENTATION_VERSION,
     AngleSample,
@@ -12,6 +15,7 @@ from kinematics_lab.analysis.repetitions import (
     Repetition,
     segment_front_kicks,
 )
+from kinematics_lab.geometry.angles import ANGLE_NAMES
 from kinematics_lab.storage.pose_store import read_angles, read_pose2d
 
 SCHEMA_VERSION = "0.1"
@@ -133,6 +137,28 @@ def read_repetitions(path: Path) -> RepetitionSet:
         return RepetitionSet(**content, repetitions=reps)
     except (KeyError, TypeError, ValueError) as error:
         raise RepetitionFileError(f"{path}: not a valid repetitions file: {error}") from error
+
+
+def load_track(path: Path, data: RepetitionSet) -> Track:
+    """Read the smoothed angles that a repetitions file was made from.
+
+    Args:
+        path: The repetitions file; its angles and poses are in the same directory.
+        data: Content of `path`.
+    """
+    poses = read_pose2d(path.with_name(data.poses_file))
+    angles = read_angles(path.with_name(data.angles_file), smoothed=True)
+    keys = sorted(poses, key=lambda key: key[2])
+    values = {name: np.full(len(keys), np.nan) for name in ANGLE_NAMES}
+    for i, key in enumerate(keys):
+        for angle in angles.get(key, []):
+            if angle.value_deg is not None:
+                values[angle.name][i] = angle.value_deg
+    return Track(
+        frame_ids=np.array([key[2] for key in keys], dtype=np.int64),
+        t_s=np.array([poses[key][0].timestamp_ns / 1e9 for key in keys], dtype=np.float64),
+        angles=values,
+    )
 
 
 def _repetition(row: dict[str, Any]) -> Repetition:
