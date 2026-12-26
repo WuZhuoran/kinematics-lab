@@ -9,7 +9,7 @@ import time
 from collections.abc import Iterator
 from dataclasses import dataclass
 
-from kinematics_lab.capture.base import CameraSource, iter_frames
+from kinematics_lab.capture.base import CameraSource, FramePacket, iter_frames
 from kinematics_lab.geometry.angles import DEFAULT_MIN_SCORE, AngleValue, compute_angles
 from kinematics_lab.pose.base import PersonPose, PoseEstimator, PoseFrame
 from kinematics_lab.tracking.subject_selector import SubjectSelector
@@ -47,7 +47,7 @@ class AnalyzedFrame:
 
 @dataclass
 class OfflineRunStats:
-    """Counters for one offline run (SRS-NFR-003)."""
+    """Counters for one analysis run (SRS-NFR-003)."""
 
     frames: int = 0
     pose_failed: int = 0
@@ -59,6 +59,41 @@ class OfflineRunStats:
     def throughput_fps(self) -> float:
         """Frames processed per second of wall time."""
         return self.frames / self.wall_s if self.wall_s > 0 else 0.0
+
+
+def analyze_frame(
+    frame: FramePacket,
+    estimator: PoseEstimator,
+    selector: SubjectSelector,
+    stats: OfflineRunStats,
+    min_score: float,
+) -> AnalyzedFrame:
+    """Run one frame through pose, subject selection and angles, and count it in `stats`."""
+    stats.frames += 1
+    try:
+        pose: PoseFrame | None = estimator.infer(frame)
+    except Exception:
+        logger.exception("camera_id=%s frame_id=%d: pose_failed", frame.camera_id, frame.frame_id)
+        stats.pose_failed += 1
+        pose = None
+    subject = None
+    angles: list[AngleValue] = []
+    if pose is not None:
+        stats.inference_ms_total += pose.inference_ms
+        subject = selector.select(pose)
+        if subject is None:
+            stats.no_subject += 1
+        else:
+            angles = compute_angles(subject, min_score)
+    return AnalyzedFrame(
+        session_id=frame.session_id,
+        camera_id=frame.camera_id,
+        frame_id=frame.frame_id,
+        timestamp_ns=frame.timestamp_ns,
+        pose=pose,
+        subject=subject,
+        angles=angles,
+    )
 
 
 def analyze_offline(
@@ -80,31 +115,6 @@ def analyze_offline(
     """
     start = time.perf_counter()
     for frame in iter_frames(source):
-        stats.frames += 1
-        try:
-            pose: PoseFrame | None = estimator.infer(frame)
-        except Exception:
-            logger.exception(
-                "camera_id=%s frame_id=%d: pose_failed", frame.camera_id, frame.frame_id
-            )
-            stats.pose_failed += 1
-            pose = None
-        subject = None
-        angles: list[AngleValue] = []
-        if pose is not None:
-            stats.inference_ms_total += pose.inference_ms
-            subject = selector.select(pose)
-            if subject is None:
-                stats.no_subject += 1
-            else:
-                angles = compute_angles(subject, min_score)
+        analyzed = analyze_frame(frame, estimator, selector, stats, min_score)
         stats.wall_s = time.perf_counter() - start
-        yield AnalyzedFrame(
-            session_id=frame.session_id,
-            camera_id=frame.camera_id,
-            frame_id=frame.frame_id,
-            timestamp_ns=frame.timestamp_ns,
-            pose=pose,
-            subject=subject,
-            angles=angles,
-        )
+        yield analyzed

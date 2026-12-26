@@ -45,11 +45,14 @@ run() {
     nicla+=(--device "$port" --group-add "$(stat -c %g "$port")")
     nicla_port="${nicla_port:-$port}"
   done
+  # The health log reads the power mode from this file.
+  local power=()
+  [[ -f /var/lib/nvpmodel/status ]] && power=(-v /var/lib/nvpmodel:/var/lib/nvpmodel:ro)
   # Run as the calling user so files written under $data stay theirs; caches go to /tmp.
   docker run --rm "${tty[@]}" --runtime nvidia \
     --user "$(id -u):$(id -g)" -e HOME=/tmp/kinlab-home -e YOLO_CONFIG_DIR=/tmp/kinlab-home/ultralytics \
     --ipc=host --ulimit memlock=-1 --ulimit stack=67108864 \
-    "${trt[@]}" "${nicla[@]}" \
+    "${trt[@]}" "${nicla[@]}" "${power[@]}" \
     -e KINLAB_TEST_CLIP="${KINLAB_TEST_CLIP:-}" -e KINLAB_NICLA_PORT="$nicla_port" \
     -v "$repo:/workspace/kinematics-lab" \
     -v "$data:/data" \

@@ -8,14 +8,15 @@ import os
 import signal
 import threading
 from collections.abc import Sequence
-from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Literal
 
 import cv2
 import numpy as np
 
 from kinematics_lab import __version__
+from kinematics_lab.analysis.live import LiveAnalysis
 from kinematics_lab.analysis.offline import AnalyzedFrame, OfflineRunStats, analyze_offline
 from kinematics_lab.capture.base import (
     CameraSettings,
@@ -29,10 +30,12 @@ from kinematics_lab.capture.file_source import Pacer, VideoFileSource
 from kinematics_lab.capture.nicla_source import SUPPORTED_SIZES, NiclaSource
 from kinematics_lab.capture.session_source import RecordedSessionSource
 from kinematics_lab.geometry.angles import ANGLE_NAMES, CONVENTION_VERSION
+from kinematics_lab.monitoring.performance import PerformanceReport
 from kinematics_lab.pose.loader import create_estimator
 from kinematics_lab.pose.registry import load_registry
 from kinematics_lab.recording.disk_space import DiskSpaceError
-from kinematics_lab.recording.manifest import Movement, RunRecord, new_session_id
+from kinematics_lab.recording.manifest import Movement, RunRecord, add_run, new_session_id
+from kinematics_lab.recording.report import measure_performance, save_performance
 from kinematics_lab.recording.session import SessionPlan, record_session
 from kinematics_lab.recording.transcode import transcode
 from kinematics_lab.storage import session_layout
@@ -92,6 +95,18 @@ def build_parser() -> argparse.ArgumentParser:
     record.add_argument("--planned-reps", type=int, help="repetitions the subject will perform")
     record.add_argument(
         "--seconds", type=float, default=600.0, help="longest recording; Ctrl+C stops early"
+    )
+    live = record.add_argument_group("live analysis", "estimate poses while recording")
+    add_model_arguments(live, required=False)
+    live.add_argument("--csv", action="store_true", help="also export the live tables as CSV")
+    live.add_argument(
+        "--slow-inference-ms",
+        type=float,
+        default=0.0,
+        help="wait this long before each live inference, to test falling behind",
+    )
+    live.add_argument(
+        "--slow-after", type=float, default=0.0, help="seconds before --slow-inference-ms applies"
     )
     record.set_defaults(handler=run_record)
 
@@ -184,12 +199,17 @@ def default_nicla_port() -> Path:
     return links[0] if links else Path("/dev/ttyACM0")
 
 
-def add_model_arguments(parser: argparse.ArgumentParser) -> None:
+def add_model_arguments(
+    parser: argparse.ArgumentParser | argparse._ArgumentGroup, *, required: bool = True
+) -> None:
     """Add the options that choose and locate a pose model."""
-    parser.add_argument("--model", required=True, help="registry key, e.g. yolo11n-pose-8.4.0")
+    parser.add_argument("--model", required=required, help="registry key, e.g. yolo11n-pose-8.4.0")
     parser.add_argument("--detector", help="person detector registry key, for RTMPose models")
     parser.add_argument(
-        "--weights-dir", type=Path, required=True, help="directory with downloaded model weights"
+        "--weights-dir",
+        type=Path,
+        required=required,
+        help="directory with downloaded model weights",
     )
     parser.add_argument(
         "--manifests-dir", type=Path, default=Path("models"), help="directory with manifests"
@@ -293,11 +313,19 @@ def run_record(args: argparse.Namespace) -> int:
     session_id = new_session_id(movement, datetime.now(UTC))
     plan = SessionPlan(args.data_root, session_id, args.consent_id, movement, args.seconds)
     source, settings = create_source(args, session_id)
+    live = create_live_analysis(args) if args.model is not None else None
     stop = threading.Event()
     for signal_number in (signal.SIGINT, signal.SIGTERM):
         signal.signal(signal_number, lambda *_: stop.set())
     try:
-        session = record_session(source, settings, plan, stop=stop)
+        if live is None:
+            session = record_session(source, settings, plan, stop=stop)
+        else:
+            uses = frozenset({"recording", "analysis"})
+            with live:
+                session = record_session(
+                    source, settings, plan, uses=uses, on_frame=live.submit, stop=stop
+                )
     except (ConsentError, DiskSpaceError, CaptureError) as error:
         print(f"not recorded: {error}")
         return 1
@@ -311,11 +339,62 @@ def run_record(args: argparse.Namespace) -> int:
         f"recording buffer: at most {stored.max_depth} of {stored.buffer_frames} frames, "
         f"{stored.overrun_alarms} overrun alarms"
     )
+    report = measure_performance(session, live)
+    save_performance(report, session_layout.logs_dir(session.directory) / "performance.json")
+    print_performance(report)
+    if live is not None and live.frames:
+        for path in write_outputs(
+            args,
+            live.frames,
+            live.stats,
+            mode="live",
+            source_name=camera.camera_id,
+            manifest_path=session_layout.manifest_path(session.directory),
+        ):
+            print(f"wrote {path}")
     if stored.frames >= 2:
         raw = session_layout.raw_dir(session.directory, camera.camera_id)
         video = session_layout.video_path(args.data_root, session_id, camera.camera_id)
         print(f"wrote {transcode(raw, video)} frames to {video}")
     return 0 if session.manifest.status == "complete" else 1
+
+
+def create_live_analysis(args: argparse.Namespace) -> LiveAnalysis:
+    """Load and warm up the model that `kinlab record` was asked to run."""
+    if args.weights_dir is None:
+        raise SystemExit("kinlab record: --model needs --weights-dir")
+    estimator = create_estimator(
+        args.model,
+        manifests_dir=args.manifests_dir,
+        weights_dir=args.weights_dir,
+        detector_key=args.detector,
+        device=args.device,
+        tensorrt=args.tensorrt,
+    )
+    estimator.warmup()
+
+    def extra_delay_s(elapsed_s: float) -> float:
+        return args.slow_inference_ms / 1000 if elapsed_s >= args.slow_after else 0.0
+
+    return LiveAnalysis(estimator, min_score=args.min_score, extra_delay_s=extra_delay_s)
+
+
+def print_performance(report: PerformanceReport) -> None:
+    """Print frame rates and latency, capture and inference apart."""
+    if report.frame_interval_ms is not None:
+        interval = report.frame_interval_ms
+        print(
+            f"capture: {report.capture_fps} fps, frame interval p50 {interval.p50} ms, "
+            f"p95 {interval.p95} ms, max {interval.max} ms"
+        )
+    if report.frames_inferred is not None:
+        print(
+            f"live inference: {report.inference_fps} fps, {report.frames_inferred} frames, "
+            f"{report.frames_discarded} skipped, {report.pose_failed} failed"
+        )
+    if report.latency_ms is not None:
+        latency = report.latency_ms
+        print(f"latency: p50 {latency.p50} ms, p95 {latency.p95} ms, p99 {latency.p99} ms")
 
 
 def create_source(args: argparse.Namespace, session_id: str) -> tuple[CameraSource, CameraSettings]:
@@ -411,8 +490,14 @@ def run_analyze(args: argparse.Namespace) -> int:
         low, high = (min(values), max(values)) if values else (float("nan"), float("nan"))
         print(f"{name:<16} {share:5.1f}%  {low:9.1f}  {high:9.1f}")
     if args.data_root is not None:
+        recorded = isinstance(source, RecordedSessionSource)
         written = write_outputs(
-            args, source, estimator.manifest.key, estimator.model_id, frames, stats
+            args,
+            frames,
+            stats,
+            mode="offline",
+            source_name=args.input.name,
+            manifest_path=session_layout.manifest_path(args.input) if recorded else None,
         )
         for path in written:
             print(f"wrote {path}")
@@ -421,19 +506,25 @@ def run_analyze(args: argparse.Namespace) -> int:
 
 def write_outputs(
     args: argparse.Namespace,
-    source: VideoFileSource | RecordedSessionSource,
-    model_key: str,
-    model_id: str,
     frames: list[AnalyzedFrame],
     stats: OfflineRunStats,
+    *,
+    mode: Literal["offline", "live"],
+    source_name: str,
+    manifest_path: Path | None,
 ) -> list[Path]:
-    """Write the run's poses, angles and summary into the session layout."""
-    if not frames:
-        raise SystemExit(f"{args.input} has no frames, so there is nothing to write")
+    """Write a run's poses, angles and summary, and list the run in the session manifest.
+
+    Live results get their own files, because they lack the skipped frames.
+    """
+    model_id = next((f.pose.model_id for f in frames if f.pose is not None), None)
+    if model_id is None:
+        raise SystemExit(f"{source_name}: no frame was analysed, so there is nothing to write")
     session_id, camera_id = frames[0].session_id, frames[0].camera_id
     root: Path = args.data_root
-    pose_path = session_layout.pose2d_path(root, session_id, camera_id, model_id)
-    angles_path = session_layout.angles_path(root, session_id, camera_id, model_id)
+    name = model_id if mode == "offline" else f"{model_id}__live"
+    pose_path = session_layout.pose2d_path(root, session_id, camera_id, name)
+    angles_path = session_layout.angles_path(root, session_id, camera_id, name)
     write_pose2d(pose_path, frames)
     write_angles(angles_path, frames)
     written = [pose_path, angles_path]
@@ -443,18 +534,18 @@ def write_outputs(
             written.append(parquet.with_suffix(".csv"))
     created = datetime.now(UTC)
     run_id = f"{created:%Y%m%dT%H%M%SZ}"
-    manifest = load_registry(args.manifests_dir)[model_key]
+    manifest = load_registry(args.manifests_dir)[args.model]
     summary = {
         "schema_version": "0.1",
         "run_id": run_id,
         "created_utc": created.isoformat(timespec="seconds"),
-        "mode": "offline",
+        "mode": mode,
         "session_id": session_id,
         "camera_id": camera_id,
-        "source_file": args.input.name,
+        "source_file": source_name,
         "model": {
             "model_id": model_id,
-            "manifest": model_key,
+            "manifest": args.model,
             "sha256": manifest.sha256,
             "license": manifest.license,
             "detector": args.detector,
@@ -473,10 +564,8 @@ def write_outputs(
     results = session_layout.results_path(root, session_id, run_id)
     results.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     written.append(results)
-    if isinstance(source, RecordedSessionSource):
-        run = RunRecord(run_id, model_id, model_key, "offline")
-        session = source.manifest
-        replace(session, runs=(*session.runs, run)).save(session_layout.manifest_path(args.input))
+    if manifest_path is not None:
+        add_run(manifest_path, RunRecord(run_id, model_id, args.model, mode))
     return written
 
 
