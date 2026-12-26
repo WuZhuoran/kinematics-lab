@@ -110,7 +110,8 @@ def test_analysing_a_session_stores_poses_by_original_frame_id_and_the_run(tmp_p
     assert (run.model_id, run.mode) == (fake_model.model_id, "offline")
 
 
-def test_3d_estimates_are_stored_apart_from_the_2d_results(tmp_path, fake_model, monkeypatch):
+@pytest.fixture
+def fake_model_3d(monkeypatch):
     class FakeMonocular:
         def warmup(self):
             pass
@@ -119,6 +120,10 @@ def test_3d_estimates_are_stored_apart_from_the_2d_results(tmp_path, fake_model,
         estimate = staticmethod(fake_monocular_pose)
 
     monkeypatch.setattr(cli, "create_monocular_estimator", lambda *_, **__: FakeMonocular())
+
+
+@pytest.mark.usefixtures("fake_model", "fake_model_3d")
+def test_3d_estimates_are_stored_apart_from_the_2d_results(tmp_path):
     session = record_fake_session(tmp_path)
 
     status = analyze(session, "--model-3d", "fake-3d-1.0", "--focal-px", "800")
@@ -139,6 +144,30 @@ def test_3d_estimates_are_stored_apart_from_the_2d_results(tmp_path, fake_model,
     assert run.monocular_model_id == "fake-3d-1.0@fake-cpu"
     [results] = session.glob("derived/results__*.json")
     assert json.loads(results.read_text())["monocular_3d"]["focal_length_assumed"] is False
+
+
+@pytest.mark.usefixtures("fake_model", "fake_model_3d")
+def test_the_replay_labels_the_3d_angles_of_the_latest_run_as_an_estimate(tmp_path, monkeypatch):
+    drawn = []
+    put_text = cv2.putText
+    monkeypatch.setattr(
+        cv2,
+        "putText",
+        lambda image, text, *rest: drawn.append(text) or put_text(image, text, *rest),
+    )
+    session = record_fake_session(tmp_path)
+
+    analyze(session, "--model-3d", "fake-3d-1.0")
+    cli.main(["render", str(session), "--out", str(tmp_path / "with.mp4")])
+    with_estimate = [" ".join(text.split()) for text in drawn]
+    drawn.clear()
+    analyze(session)
+    cli.main(["render", str(session), "--out", str(tmp_path / "without.mp4")])
+
+    label = "3D estimate from one camera (deg)"
+    assert with_estimate.count(label) == len(FRAME_IDS)
+    assert with_estimate.count("knee_flexion_R 60.0") == len(FRAME_IDS)
+    assert label not in drawn
 
 
 def test_a_session_with_dropped_frames_is_rendered_from_its_latest_run(tmp_path, fake_model):

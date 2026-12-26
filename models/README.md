@@ -89,7 +89,9 @@ scripts/jetson/kinlab-docker.sh run kinlab analyze /data/clips/clip.mp4 \
 `--focal-px` is the camera's focal length in pixels. Without it, 1.05 image diagonals
 are assumed. The joints and angles go into their own files, labelled
 `monocular_estimate`: they come from what the model learned about bodies, not from a
-measurement. **Don't use them for coaching or scores yet.** They have not been compared
+measurement. `kinlab view` and `kinlab render` show the 3D angles of a session's latest run
+below the 2D ones, with the same label; for a video, pass `--monocular-angles`.
+**Don't use them for coaching or scores yet.** They have not been compared
 with triangulated Taekwondo kicks.
 
 ## TensorRT engines on the Jetson

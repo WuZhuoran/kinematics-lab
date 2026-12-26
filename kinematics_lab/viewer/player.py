@@ -47,6 +47,7 @@ class SessionData:
     series_t_s: np.ndarray
     series: dict[str, np.ndarray]
     repetitions: Sequence[Repetition] = field(default_factory=tuple)
+    monocular_angles: dict[FrameKey, list[AngleValue]] = field(default_factory=dict)
 
     @classmethod
     def load(cls, poses_path: Path, angles_path: Path) -> Self:
@@ -214,8 +215,27 @@ def _angle_panel(height: int, data: SessionData, key: FrameKey, now_s: float) ->
             label = f"{name:<15} {angle.value_deg:6.1f}"
         _text(panel, label, (12, y), 0.5, _COLOURS[name])
     _text(panel, repetition_label(data.repetitions, key[2]), (270, 28), 0.5)
-    _plot(panel, data, now_s, top=60 + 4 * 26 + 10)
+    top = 60 + 4 * 26 + 10
+    if data.monocular_angles:
+        _monocular_rows(panel, data.monocular_angles.get(key, []), top)
+        top += 5 * 24 + 10
+    _plot(panel, data, now_s, top)
     return panel
+
+
+def _monocular_rows(panel: np.ndarray, angles: Sequence[AngleValue], top: int) -> None:
+    # The label keeps an estimate from being read as a measurement (decision 0003).
+    _text(panel, "3D estimate from one camera (deg)", (12, top + 14), 0.55)
+    by_name = {angle.name: angle for angle in angles}
+    for row, name in enumerate(ANGLE_NAMES, start=1):
+        angle = by_name.get(name)
+        if angle is None:
+            value = "no estimate"
+        elif angle.value_deg is None:
+            value = f"invalid ({angle.reason})"
+        else:
+            value = f"{angle.value_deg:6.1f}"
+        _text(panel, f"{name:<15} {value}", (12, top + 14 + row * 24), 0.5, _COLOURS[name])
 
 
 def _plot(panel: np.ndarray, data: SessionData, now_s: float, top: int) -> None:

@@ -65,6 +65,7 @@ from kinematics_lab.storage import session_layout
 from kinematics_lab.storage.consent import ConsentError
 from kinematics_lab.storage.pose_store import (
     export_csv,
+    read_angles,
     read_pose2d,
     write_angles,
     write_monocular,
@@ -278,6 +279,11 @@ def build_parser() -> argparse.ArgumentParser:
             "--poses", type=Path, help="pose2d Parquet file; for a session, its latest offline run"
         )
         command.add_argument("--angles", type=Path, help="angles Parquet file, as for --poses")
+        command.add_argument(
+            "--monocular-angles",
+            type=Path,
+            help="angles of a 3D estimate; for a session, those of its latest offline run",
+        )
         command.add_argument("--camera-id", help="camera of the session, if it has several")
         command.add_argument("--repetitions", type=Path, help="repetitions JSON file")
         command.add_argument(
@@ -975,9 +981,13 @@ def describe_repetition(number: int, rep: Repetition) -> str:
     )
 
 
-def load_session_data(poses: Path, angles: Path, repetitions: Path | None) -> SessionData:
-    """Read stored results and, if there is a file for them, the repetitions."""
+def load_session_data(
+    poses: Path, angles: Path, repetitions: Path | None, monocular_angles: Path | None
+) -> SessionData:
+    """Read stored results and, if there are files for them, repetitions and 3D estimates."""
     data = SessionData.load(poses, angles)
+    if monocular_angles is not None:
+        data.monocular_angles = read_angles(monocular_angles, smoothed=False)
     if repetitions is not None:
         data.repetitions = read_repetitions(repetitions).repetitions
     return data
@@ -1038,6 +1048,18 @@ def latest_results(session: Path, manifest: SessionManifest, camera_id: str) -> 
     )
 
 
+def latest_monocular_angles(
+    session: Path, manifest: SessionManifest, camera_id: str
+) -> Path | None:
+    """3D angle estimates of a session's latest offline run, if it made any."""
+    latest = [run for run in manifest.runs if run.mode == "offline"][-1]
+    if latest.monocular_model_id is None:
+        return None
+    return session_layout.monocular_angles_path(
+        session.resolve().parents[1], manifest.session_id, camera_id, latest.monocular_model_id
+    )
+
+
 @contextmanager
 def stored_replay(args: argparse.Namespace) -> Iterator[tuple[Frames, SessionData]]:
     """Open the frames and stored results that `kinlab view` or `render` was asked for."""
@@ -1046,15 +1068,18 @@ def stored_replay(args: argparse.Namespace) -> Iterator[tuple[Frames, SessionDat
     if args.input.is_dir():
         manifest = SessionManifest.load(session_layout.manifest_path(args.input))
         camera_id = find_camera(manifest, args.camera_id).camera_id
-        poses, angles = args.poses, args.angles
+        poses, angles, monocular_angles = args.poses, args.angles, args.monocular_angles
         if poses is None:
             poses, angles = latest_results(args.input, manifest, camera_id)
+            if monocular_angles is None:
+                monocular_angles = latest_monocular_angles(args.input, manifest, camera_id)
         raw = session_layout.raw_dir(args.input, camera_id)
-        yield SessionFrames(raw), load_session_data(poses, angles, args.repetitions)
+        data = load_session_data(poses, angles, args.repetitions, monocular_angles)
+        yield SessionFrames(raw), data
         return
     if args.poses is None:
         raise SystemExit("a video needs --poses and --angles")
-    data = load_session_data(args.poses, args.angles, args.repetitions)
+    data = load_session_data(args.poses, args.angles, args.repetitions, args.monocular_angles)
     with VideoFrames(args.input, *identity(data)) as frames:
         yield frames, data
 
