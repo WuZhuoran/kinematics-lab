@@ -1,0 +1,86 @@
+# Record a session
+
+Status: Verified with synthetic frames on x86 and on the Jetson Orin Nano Super,
+JetPack 7.2.2, 2026-12-25
+([#24](https://github.com/WuZhuoran/kinematics-lab/issues/24)).
+
+`kinlab record` stores every frame of a camera with its identity and
+timestamps, so poses and angles can always be traced back to the original image.
+
+## Prerequisites
+
+- The project Docker image and data directory from the
+  [Jetson guide](jetson.md#run-kinematics-lab-in-docker), and a camera, such as
+  the [Nicla Vision](nicla-vision.md).
+- **Consent.** Nobody may be recorded without it, including the developer. The
+  data steward adds a row to `~/kinlab/consent/consent_register.csv` once the
+  form is signed. The file holds IDs, never names; its columns are described in
+  the [architecture](../specs/05-architecture.md#64-consent-register-retention-and-access):
+
+  ```text
+  consent_id,subject_is_minor,uses,retention_until,guardian_consent_id,school_consent_id,withdrawn_on
+  C-0001,no,recording analysis,2027-12-31,,,
+  ```
+
+- Free disk space. Frames are stored uncompressed: about 17 MB/s for the Nicla
+  at 640 × 480 and 18 FPS, or 10 GB for 10 minutes.
+
+## Steps
+
+1. Record. Press Ctrl+C to stop before the time is up:
+
+   ```sh
+   scripts/jetson/kinlab-docker.sh run kinlab record --camera nicla \
+     --data-root /data --consent-id C-0001 --label front_kick --planned-reps 5 \
+     --seconds 60
+   ```
+
+2. After each training day, check for sessions past their retention date, and
+   add `--delete` to remove them:
+
+   ```sh
+   scripts/jetson/kinlab-docker.sh run kinlab retention --data-root /data
+   ```
+
+## Expected result
+
+The command prints where the session is, how many frames were received, stored
+and dropped, and how full the recording buffer became. The session directory
+follows the [storage layout](../specs/05-architecture.md#6-storage-layout-and-schemas):
+
+```text
+~/kinlab/sessions/2027-02-20T10-15-03Z_taekwondo-front_kick/
+  manifest.json                    consent, camera, software, checksums, drops
+  raw/nicla-01/chunk-000000.raw    original pixels
+  raw/nicla-01/frames.parquet      identity and timestamps of each frame
+  derived/nicla-01/video.mp4       copy for viewing
+```
+
+The MP4 plays at the mean frame rate. Measure on the raw frames, not on the MP4.
+
+## Troubleshooting
+
+| Message | Cause and fix |
+| --- | --- |
+| `not recorded: consent ...` | The register has no valid row for this ID. The message gives the reason; the data steward corrects the register. |
+| `not recorded: recording needs ... GB` | The planned duration doesn't fit. Free some space or lower `--seconds`. |
+| `recording overrun: ... frames wait for the disk` | The disk is slower than the camera. No frame is lost yet. Stop other programs that write to the disk. |
+| `failed (recording_overrun: ...)` | The buffer filled up and recording stopped. All earlier frames are stored. |
+| `failed (capture_error: ...)` | The camera stopped. All earlier frames are stored. |
+
+## How it works
+
+```mermaid
+flowchart LR
+    camera[Camera] --> capture[Capture loop]
+    capture --> buffer[Shared-memory buffer, never drops]
+    buffer --> recorder[Recorder process]
+    recorder --> disk[Chunks and frames.parquet]
+    capture --> live[Live queue, keeps the newest 2]
+    live --> inference[Pose estimation]
+```
+
+The recorder runs in its own process and doesn't share Python's global lock with
+inference ([decision 0011](../decisions/0011-raw-frames-in-chunk-files.md)). If
+the main program crashes, the recorder still writes the frames it has and their
+index; the manifest then keeps the status `recording`.

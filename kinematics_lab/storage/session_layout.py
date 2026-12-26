@@ -48,6 +48,11 @@ def derived_dir(data_root: Path, session_id: str, camera_id: str) -> Path:
     return session_dir(data_root, session_id) / "derived" / camera_id
 
 
+def video_path(data_root: Path, session_id: str, camera_id: str) -> Path:
+    """MP4 copy of one camera's frames, for viewing."""
+    return derived_dir(data_root, session_id, camera_id) / "video.mp4"
+
+
 def pose2d_path(data_root: Path, session_id: str, camera_id: str, model_id: str) -> Path:
     """Parquet file of 2D poses produced by `model_id`."""
     return derived_dir(data_root, session_id, camera_id) / f"pose2d__{model_id}.parquet"
