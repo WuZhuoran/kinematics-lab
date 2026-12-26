@@ -200,8 +200,8 @@ class AngleValue:
 
 ### 5.7 Reference comparison result (Phase 4, proposed)
 
-Status: Proposed. The scoring method and its numbers wait for the decision in [#96](https://github.com/WuZhuoran/kinematics-lab/issues/96); none of them has been
-measured. Requirements: SRS-CMP-003 to SRS-CMP-009.
+Status: Proposed. The scoring method is set by [decision 0010](../decisions/0010-weighted-movement-accuracy-score.md); its
+numbers are starting values that have not been measured. Requirements: SRS-CMP-003 to SRS-CMP-009.
 
 ```mermaid
 flowchart LR
