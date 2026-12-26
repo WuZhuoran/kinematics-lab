@@ -109,7 +109,8 @@ Architecture details: `05-architecture.md`.
 
 ### 2.9 Reference comparison and improvement feedback (CMP / VIEW), Phase 4
 
-Status: Proposed. These requirements are outside the committed Phase 0–2 scope. They cover
+Status: SRS-CMP-003 to 008 are implemented for front kicks and verified on replay; the rest is proposed.
+These requirements are outside the committed Phase 0–2 scope. They cover
 [#94](https://github.com/WuZhuoran/kinematics-lab/issues/94) (score) and [#95](https://github.com/WuZhuoran/kinematics-lab/issues/95) (differences and hints). The method is in architecture §5.7.
 
 | ID | Requirement | Trace | Ver. | Phase |

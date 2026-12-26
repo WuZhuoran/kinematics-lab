@@ -215,8 +215,24 @@ flowchart LR
     M --> H[Differences and hints]
 ```
 
+The comparison and the score are implemented in `kinematics_lab/analysis/scoring.py` for front kicks
+([#94](https://github.com/WuZhuoran/kinematics-lab/issues/94)). The hints are not
+([#95](https://github.com/WuZhuoran/kinematics-lab/issues/95)).
+
 The reference is an ordinary session, so it uses the same analysis, storage, consent and retention rules as the
 attempt. One repetition of it is chosen as the reference repetition.
+
+There is a reason instead of a score in these cases:
+
+| Reason | When |
+|---|---|
+| `movement_mismatch`, `model_mismatch`, `convention_mismatch` | The sessions differ in movement, pose model (and so skeleton) or angle convention. The runtime may differ |
+| `view_mismatch`, `view_not_side` | The operator stated different views with `kinlab segment --view`, or a view other than `side` |
+| `side_mismatch` | The other leg kicks, and mirroring is off |
+| `visible_side_mismatch`, `facing_unknown` | The camera sees the other side of the body, or the facing direction is unclear |
+| `low_coverage` | Fewer than 80 % of the needed samples are valid |
+
+The stated view is not checked against the image, so a camera that is 30° off but called `side` still gives a score.
 
 Each metric difference `d` becomes a metric score. It is 100 % up to a tolerance `T`, 0 % from a limit `L`, and linear
 in between: `100 × clamp((L − d) / (L − T), 0, 1)`. The repetition score is the weighted mean of the metric scores,
@@ -224,10 +240,10 @@ and the session score is the mean of the scored repetitions.
 
 | Metric | Difference `d` | Weight | `T` | `L` |
 |---|---|---|---|---|
-| Joint-angle path | Mean absolute hip and knee flexion difference over the aligned repetition | 40 % | 5° | 30° |
+| Joint-angle path | Mean absolute hip and knee flexion difference of the kicking leg over the aligned repetition | 40 % | 5° | 30° |
 | Key positions | Mean absolute hip and knee flexion difference at chamber and peak extension | 30 % | 5° | 30° |
 | Phase timing | Mean absolute difference in each phase's share of the repetition duration | 15 % | 3 percentage points | 20 percentage points |
-| Foot path | Mean distance between foot positions, relative to the hips and divided by leg length | 15 % | 0.05 | 0.40 |
+| Foot path | Mean distance between the kicking leg's ankle positions, relative to the hips and divided by leg length | 15 % | 0.05 | 0.40 |
 
 For example, differences of 12°, 10°, 8 percentage points and 0.12 give metric scores of 72 %, 80 %, 71 % and 80 %,
 and a repetition score of 75 %.
@@ -238,6 +254,9 @@ and a repetition score of 75 %.
   out and the remaining weights are rescaled. Below the minimum coverage there is no score.
 - **Reported, not scored:** total duration and the spread between repetitions.
 - **Hints:** fixed templates turn the differences that cost the most score into text. No language model is involved.
+
+- **Sampling:** the reference repetition is sampled at 101 evenly spaced times, and the attempt at the same share of the
+  same phase. Angles are the smoothed ones. The ankle is used for the foot because every skeleton has it.
 
 The result is stored in `derived/comparison__<run_id>.json` of the attempt session. It holds the reference session and
 repetition, profile version, model ID, angle convention, `space`, mirroring, metric values with frame IDs, coverage,

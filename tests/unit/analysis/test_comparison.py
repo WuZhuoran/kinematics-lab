@@ -19,7 +19,8 @@ from tests.support.kicks import join, kick_curve, rest
 def kick_track(times: tuple[int, ...], fps: float) -> tuple[Track, Repetition]:
     hip, knee = kick_curve(times)
     frames = np.arange(len(hip))
-    track = Track(frames, frames / fps, {"hip_flexion_R": hip, "knee_flexion_R": knee})
+    angles = {"hip_flexion_R": hip, "knee_flexion_R": knee}
+    track = Track(frames, frames / fps, angles, {}, {}, np.ones(len(hip)))
     return track, Repetition("R", KeyFrames(*times), 95, 110, 5)
 
 
@@ -48,7 +49,7 @@ def test_a_run_of_dropped_frames_is_not_bridged() -> None:
     track, rep = kick_track((0, 20, 40, 100), 60)
     kept = np.r_[0:50, 70:101]  # frames 50 to 69 were dropped, a third of a second
     angles = {name: values[kept] for name, values in track.angles.items()}
-    dropped = Track(track.frame_ids[kept], track.t_s[kept], angles)
+    dropped = Track(track.frame_ids[kept], track.t_s[kept], angles, {}, {}, np.ones(len(kept)))
 
     curve = time_normalised_curves(dropped, rep)["knee_flexion"]
 

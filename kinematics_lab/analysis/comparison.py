@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from kinematics_lab.analysis.repetitions import MAX_GAP_S, Repetition
+from kinematics_lab.analysis.repetitions import MAX_GAP_S, Repetition, Side
 
 JOINTS = ("hip_flexion", "knee_flexion")
 CURVE_POINTS = 101
@@ -22,11 +22,17 @@ class Track:
         frame_ids: (F,) int64, increasing.
         t_s: (F,) float64, original timestamps in seconds.
         angles: (F,) float64 degrees by angle name, NaN where invalid.
+        ankle_px: (F, 2) ankle minus mid-hip by side, image pixels, NaN where invalid.
+        leg_px: (F,) hip-knee-ankle length by side, image pixels, NaN where invalid.
+        facing: (F,) 1 facing right in the image, -1 facing left, NaN if unknown.
     """
 
     frame_ids: np.ndarray
     t_s: np.ndarray
     angles: dict[str, np.ndarray]
+    ankle_px: dict[Side, np.ndarray]
+    leg_px: dict[Side, np.ndarray]
+    facing: np.ndarray
 
     def time_of(self, frame_id: int) -> float:
         """Original timestamp of a frame, in seconds."""

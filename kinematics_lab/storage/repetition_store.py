@@ -1,7 +1,7 @@
 """Store the repetitions of one camera of one session as JSON (SRS-SEG-002, SRS-SEG-003)."""
 
 import json
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, astuple, dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -10,12 +10,14 @@ import numpy as np
 from kinematics_lab.analysis.comparison import Track
 from kinematics_lab.analysis.repetitions import (
     SEGMENTATION_VERSION,
+    SIDE_NAMES,
     AngleSample,
     KeyFrames,
     Repetition,
+    Side,
     segment_front_kicks,
 )
-from kinematics_lab.geometry.angles import ANGLE_NAMES
+from kinematics_lab.geometry.angles import ANGLE_NAMES, facing_direction, leg_geometry
 from kinematics_lab.storage.pose_store import read_angles, read_pose2d
 
 SCHEMA_VERSION = "0.1"
@@ -140,11 +142,14 @@ def read_repetitions(path: Path) -> RepetitionSet:
 
 
 def load_track(path: Path, data: RepetitionSet) -> Track:
-    """Read the smoothed angles that a repetitions file was made from.
+    """Read the smoothed angles and leg positions that a repetitions file was made from.
 
     Args:
         path: The repetitions file; its angles and poses are in the same directory.
         data: Content of `path`.
+
+    Raises:
+        RepetitionFileError: A key frame has no poses, for example after a wrong correction.
     """
     poses = read_pose2d(path.with_name(data.poses_file))
     angles = read_angles(path.with_name(data.angles_file), smoothed=True)
@@ -154,10 +159,31 @@ def load_track(path: Path, data: RepetitionSet) -> Track:
         for angle in angles.get(key, []):
             if angle.value_deg is not None:
                 values[angle.name][i] = angle.value_deg
+    ankle_px: dict[Side, np.ndarray] = {s: np.full((len(keys), 2), np.nan) for s in SIDE_NAMES}
+    leg_px: dict[Side, np.ndarray] = {s: np.full(len(keys), np.nan) for s in SIDE_NAMES}
+    facing = np.full(len(keys), np.nan)
+    for i, key in enumerate(keys):
+        pose, subject = poses[key]
+        if subject is None:
+            continue
+        person = next(p for p in pose.persons if p.person_id == subject)
+        direction = facing_direction(person)
+        facing[i] = np.nan if direction is None else direction
+        for side in SIDE_NAMES:
+            leg = leg_geometry(person, side)
+            if leg is not None:
+                ankle_px[side][i], leg_px[side][i] = leg
+    frame_ids = np.array([key[2] for key in keys], dtype=np.int64)
+    key_frames = {f for rep in data.repetitions for f in astuple(rep.key_frames)}
+    if missing := key_frames - set(frame_ids.tolist()):
+        raise RepetitionFileError(f"{path}: no poses for key frames {sorted(missing)}")
     return Track(
-        frame_ids=np.array([key[2] for key in keys], dtype=np.int64),
+        frame_ids=frame_ids,
         t_s=np.array([poses[key][0].timestamp_ns / 1e9 for key in keys], dtype=np.float64),
         angles=values,
+        ankle_px=ankle_px,
+        leg_px=leg_px,
+        facing=facing,
     )
 
 

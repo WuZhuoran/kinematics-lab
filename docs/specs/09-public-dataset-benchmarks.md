@@ -270,6 +270,51 @@ For front kicks a side-on camera is nearly as good as two. For every other
 kick a second camera removes the projection error, and what remains scales
 with keypoint noise, so better 2D keypoints pay off directly in 3D.
 
+### 3.8 Front-kick segmentation and movement accuracy scores
+
+`front_kicks.py` runs the package's angles, smoothing, segmentation
+(`front_kick-v0.1`, [#39](https://github.com/WuZhuoran/kinematics-lab/issues/39))
+and scoring (`front_kick-v1`,
+[#94](https://github.com/WuZhuoran/kinematics-lab/issues/94)) on the 147
+Kyokushin front-kick recordings, projected into the side camera of §3.5. This run
+was on x86, from joint centres extracted from the C3D files. It uses exact 3D
+joints with simulated noise, not video.
+
+Segmentation, against kicks found from the 3D ankle height. *Peak offset* is the
+time between the straightest knee and the highest ankle, median (90th
+percentile), so it isn't zero for a perfect result.
+
+| Frame rate | Noise | Camera off side-on | Kicks found | Extra | Exact count | Peak offset |
+| --- | --- | --- | --- | --- | --- | --- |
+| 60 FPS | none | 0° | 440 of 447 | 1 | 140 of 147 | 33 ms (150) |
+| 60 FPS | 8 px | 0° | 441 of 447 | 4 | 138 of 147 | 50 ms (150) |
+| 30 FPS | 3 px | 0° | 437 of 447 | 0 | 139 of 147 | 33 ms (167) |
+| 60 FPS | 3 px | 30° | 438 of 447 | 1 | 139 of 147 | 33 ms (150) |
+| 60 FPS | 3 px | 45° | 433 of 447 | 0 | 137 of 147 | 33 ms (150) |
+
+The missed kicks are mostly kicks at a shield that stop with a bent knee, and very
+low kicks.
+
+Movement accuracy score of the kicks in the air (73 recordings), against a clean
+side-on reference:
+
+| Attempt | Kicks scored | Median score | 10th percentile |
+| --- | --- | --- | --- |
+| The same kick | 222 | 100 % | 100 % |
+| The same kick, 60 FPS, 8 px noise | 222 | 99 % | 95 % |
+| The same kick, 30 FPS, 3 px noise | 221 | 100 % | 97 % |
+| The same kick, 3 px noise, camera 15° off | 222 | 100 % | 99 % |
+| The same kick, 3 px noise, camera 30° off | 222 | 99 % | 90 % |
+| The same kick, 3 px noise, camera 45° off | 221 | 84 % | 66 % |
+| The same athlete's later kicks | 149 | 96 % | 85 % |
+| Other athletes' kicks | 12,978 | 70 % | 45 % |
+
+The score hardly reacts to frame rate, noise or a camera up to 15° off, and it
+separates one athlete's repetitions from other athletes' kicks. A camera 45° off
+costs about as much as a real difference in technique, so the same view matters.
+This doesn't show that a higher score means a better kick: that needs instructor
+ratings (BM-06).
+
 ## 4. What this means for the next steps
 
 - **2D model (BM-01, [#32](https://github.com/WuZhuoran/kinematics-lab/issues/32)).**
@@ -319,6 +364,7 @@ $R threedpw    python threedpw.py --frame-step 10
 $R aist_views  python aist_views.py --every 10 --frame-step 10
 $R mocap_kicks python mocap_kicks.py
 $R tkd_imu     python tkd_imu.py
+$R front_kicks python front_kicks.py
 ```
 
 **Expected result:** each run ends with a line such as
