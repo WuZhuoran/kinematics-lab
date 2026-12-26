@@ -258,6 +258,7 @@ scores and hints.
     derived/<camera_id>/pose2d__<model_id>.parquet
     derived/<camera_id>/angles__<model_id>.parquet
                                       (live results end in __live; they lack the skipped frames)
+    derived/<camera_id>/repetitions__<model_id>.json (key frames, automatic and corrected)
     derived/results__<run_id>.json    (repetitions, summaries)
     derived/comparison__<run_id>.json (reference comparison; Phase 4, proposed)
     annotations/                      (instructor labels; never overwritten by software)
@@ -350,6 +351,27 @@ Implementation notes for `angles-v0.1` (`kinematics_lab/geometry/angles.py`):
 - Reason codes: `missing:<keypoint>`, `low_conf:<keypoint>` (score below the threshold, default 0.3), `degenerate:<joint>` (coincident keypoints) and `facing_unknown`. Invalid angles are stored as null, never NaN.
 - Hip flexion wraps from +180° to −180° when the thigh passes straight up along the trunk, as in high and axe kicks or a front view ([#80](https://github.com/WuZhuoran/kinematics-lab/issues/80)). Raw values keep the (−180°, 180°] range. The smoothed copy is folded into [−90°, 270°) before filtering, so it stays continuous and may exceed 180° (for example 185° after 178°).
 - Foot height is not implemented in v0.1.
+
+### 7.1 Front-kick repetitions (`front_kick-v0.1`)
+
+`kinematics_lab/analysis/repetitions.py` runs each leg through `rest → chamber → extension → retraction → rest` on
+its smoothed hip and knee flexion.
+
+| Key frame | Definition |
+|---|---|
+| Start | Last frame at rest: hip and knee flexion both ≤ 45° |
+| Chamber | Deepest knee flexion before the extension, at least 60° |
+| Peak | Straightest knee, at most 45°, while hip flexion is ≥ 45° |
+| End | First frame back at rest after the peak |
+
+- A leg that returns to rest without extending is a partial kick and is not counted. Neither is a kick cut off by the
+  end of the clip, or one with more than 0.25 s of invalid angles.
+- If both legs seem to kick at once, only the one with the higher hip counts, because pose models sometimes place the
+  hidden leg on the kicking leg.
+- The rules are for front kicks filmed side-on. Shield kicks that stop with the knee bent more than 45°, and kicks with
+  the thigh below 45°, are missed. A squat with a forward lean can be counted by mistake.
+- `kinlab correct` stores corrected key frames next to the automatic ones, and `kinlab segment` refuses to overwrite a
+  file that has corrections.
 
 ## 8. Deployment
 

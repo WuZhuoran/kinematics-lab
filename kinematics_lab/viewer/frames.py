@@ -1,5 +1,6 @@
 """Random access to the frames of a video or a recorded session, for the viewer."""
 
+from bisect import bisect_left
 from pathlib import Path
 from typing import Protocol, Self
 
@@ -18,6 +19,10 @@ class Frames(Protocol):
 
     def read(self, index: int) -> FramePacket:
         """Return the frame at position `index`."""
+        ...
+
+    def index_of(self, frame_id: int) -> int:
+        """Return the position of a frame, or of the next one if it was dropped."""
         ...
 
 
@@ -73,6 +78,10 @@ class VideoFrames:
             pixel_format="BGR8",
         )
 
+    def index_of(self, frame_id: int) -> int:
+        """Return `frame_id`: a video has every frame."""
+        return frame_id
+
 
 class SessionFrames:
     """Recorded frames of one camera, at their mean frame rate."""
@@ -88,3 +97,7 @@ class SessionFrames:
     def read(self, index: int) -> FramePacket:
         """Return the recorded frame at position `index` with its original identity."""
         return self._reader.read(index)
+
+    def index_of(self, frame_id: int) -> int:
+        """Return the position of a frame, or of the next one if it was dropped."""
+        return bisect_left(self._reader.frame_ids, frame_id)
