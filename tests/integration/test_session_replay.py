@@ -4,6 +4,7 @@ import json
 
 import cv2
 import numpy as np
+import pyarrow.parquet as pq
 import pytest
 
 from kinematics_lab import cli
@@ -12,10 +13,10 @@ from kinematics_lab.capture.file_source import Pacer
 from kinematics_lab.capture.session_source import RecordedSessionSource
 from kinematics_lab.recording.manifest import Movement, SessionManifest
 from kinematics_lab.recording.session import SessionPlan, record_session
-from kinematics_lab.storage.pose_store import read_pose2d
+from kinematics_lab.storage.pose_store import read_angles, read_pose2d
 from kinematics_lab.viewer.frames import SessionFrames
 from tests.support.conformance import assert_camera_source_conforms
-from tests.support.fakes import FakeCameraSource, FakePoseEstimator
+from tests.support.fakes import FakeCameraSource, FakePoseEstimator, fake_monocular_pose
 from tests.support.sessions import write_register
 
 FRAME_IDS = [0, 1, 2, 5, 6]
@@ -87,9 +88,9 @@ def fake_model(monkeypatch, tmp_path):
     return estimator
 
 
-def analyze(session):
+def analyze(session, *options):
     key = FakePoseEstimator().manifest.key
-    return cli.main(["analyze", str(session), "--model", key, "--weights-dir", "unused"])
+    return cli.main(["analyze", str(session), "--model", key, "--weights-dir", "unused", *options])
 
 
 def test_analysing_a_session_stores_poses_by_original_frame_id_and_the_run(tmp_path, fake_model):
@@ -107,6 +108,37 @@ def test_analysing_a_session_stores_poses_by_original_frame_id_and_the_run(tmp_p
     [results] = session.glob("derived/results__*.json")
     assert json.loads(results.read_text())["run_id"] == run.run_id
     assert (run.model_id, run.mode) == (fake_model.model_id, "offline")
+
+
+def test_3d_estimates_are_stored_apart_from_the_2d_results(tmp_path, fake_model, monkeypatch):
+    class FakeMonocular:
+        def warmup(self):
+            pass
+
+        model_id = "fake-3d-1.0@fake-cpu"
+        estimate = staticmethod(fake_monocular_pose)
+
+    monkeypatch.setattr(cli, "create_monocular_estimator", lambda *_, **__: FakeMonocular())
+    session = record_fake_session(tmp_path)
+
+    status = analyze(session, "--model-3d", "fake-3d-1.0", "--focal-px", "800")
+
+    assert status == 0
+    derived = session / "derived/fake-01"
+    joints = pq.read_table(derived / "monocular3d__fake-3d-1.0@fake-cpu.parquet").to_pylist()
+    assert [row["frame_id"] for row in joints[::70]] == FRAME_IDS
+    assert {row["space"] for row in joints} == {"monocular_estimate"}
+    [angles_2d] = derived.glob("angles__*.parquet")
+    [angles_3d] = derived.glob("monocular_angles__*.parquet")
+    by_frame = read_angles(angles_3d, smoothed=False)
+    knee = {a.name: a for a in by_frame["s1", "fake-01", 5]}["knee_flexion_R"]
+    assert (knee.value_deg, knee.space) == (pytest.approx(60, abs=0.01), "monocular_estimate")
+    flat = [a for frame in read_angles(angles_2d, smoothed=False).values() for a in frame]
+    assert {a.space for a in flat} == {"image_plane"}
+    [run] = SessionManifest.load(session / "manifest.json").runs
+    assert run.monocular_model_id == "fake-3d-1.0@fake-cpu"
+    [results] = session.glob("derived/results__*.json")
+    assert json.loads(results.read_text())["monocular_3d"]["focal_length_assumed"] is False
 
 
 def test_a_session_with_dropped_frames_is_rendered_from_its_latest_run(tmp_path, fake_model):

@@ -13,7 +13,11 @@ from typing import Any
 
 from kinematics_lab.geometry.conventions import SKELETONS, SkeletonName
 
-_SKELETON_BY_FORMAT: dict[str, SkeletonName] = {"COCO-17": "coco17", "Halpe-26": "halpe26"}
+_SKELETON_BY_FORMAT: dict[str, SkeletonName] = {
+    "COCO-17": "coco17",
+    "Halpe-26": "halpe26",
+    "MHR-70": "mhr70",
+}
 _REQUIRED_TEXT = (
     "name",
     "version",
@@ -25,7 +29,8 @@ _REQUIRED_TEXT = (
     "file_name",
     "notes",
 )
-_TASKS = ("2d-pose", "person-detection")
+_POSE_TASKS = ("2d-pose", "monocular-3d-pose")
+_TASKS = (*_POSE_TASKS, "person-detection", "body-model")
 
 
 class ModelManifestError(Exception):
@@ -45,8 +50,9 @@ class ModelManifest:
         license_url: Link to the license text.
         sha256: Checksum of the weights file, 64 lowercase hex characters.
         file_name: Name of the weights file.
-        skeleton: Named skeleton of the keypoints a `2d-pose` model emits; `None` for detectors.
-        input_size: Model input (width, height) in pixels.
+        skeleton: Named skeleton of the keypoints a pose model emits; `None` for other tasks.
+        input_size: Model input (width, height) in pixels; (0, 0) for a body model, which takes
+            no image.
         notes: Training data and its restrictions.
     """
 
@@ -102,7 +108,7 @@ def load_manifest(path: Path) -> ModelManifest:
         raise ModelManifestError(f"{path}: task must be one of {_TASKS}")
     keypoint_format = data.get("keypoint_format")
     skeleton: SkeletonName | None = None
-    if data["task"] == "2d-pose":
+    if data["task"] in _POSE_TASKS:
         skeleton = _SKELETON_BY_FORMAT.get(keypoint_format)  # type: ignore[arg-type]
         if skeleton is None or skeleton not in SKELETONS:
             raise ModelManifestError(
@@ -112,7 +118,11 @@ def load_manifest(path: Path) -> ModelManifest:
     elif keypoint_format is not None:
         raise ModelManifestError(f"{path}: a {data['task']} model has no keypoint_format")
     size = data.get("input_size")
-    if (
+    if data["task"] == "body-model":
+        if size is not None:
+            raise ModelManifestError(f"{path}: a body-model has no input_size")
+        size = [0, 0]
+    elif (
         not isinstance(size, list)
         or len(size) != 2
         or not all(isinstance(v, int) and v > 0 for v in size)

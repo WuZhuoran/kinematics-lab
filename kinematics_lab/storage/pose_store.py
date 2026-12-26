@@ -59,8 +59,42 @@ def write_pose2d(path: Path, frames: Sequence[AnalyzedFrame]) -> int:
     return _write(path, columns, schemas.POSE2D)
 
 
-def write_angles(path: Path, frames: Sequence[AnalyzedFrame]) -> int:
+def write_monocular(path: Path, frames: Sequence[AnalyzedFrame]) -> int:
+    """Write the subject's estimated 3D joints; return the number of rows."""
+    columns: dict[str, list[Any]] = {name: [] for name in schemas.MONOCULAR3D.names}
+    for frame in frames:
+        estimate = frame.monocular
+        if estimate is None:
+            continue
+        for joint, (x, y, z) in zip(
+            SKELETONS[estimate.skeleton].keypoints, estimate.joints_m.tolist(), strict=True
+        ):
+            row = {
+                "session_id": frame.session_id,
+                "camera_id": frame.camera_id,
+                "frame_id": frame.frame_id,
+                "track_id": schemas.SUBJECT_TRACK_ID,
+                "joint": joint,
+                "timestamp_ns": frame.timestamp_ns,
+                "x_m": x,
+                "y_m": y,
+                "z_m": z,
+                "space": estimate.space,
+                "skeleton": estimate.skeleton,
+                "focal_px": estimate.focal_px,
+                "model_id": estimate.model_id,
+                "inference_ms": estimate.inference_ms,
+            }
+            for name, value in row.items():
+                columns[name].append(value)
+    return _write(path, columns, schemas.MONOCULAR3D)
+
+
+def write_angles(path: Path, frames: Sequence[AnalyzedFrame], *, monocular: bool = False) -> int:
     """Write the subject's raw angles and a One-Euro smoothed copy; return the row count.
+
+    With `monocular`, these are the angles between the estimated 3D joints instead of the
+    image-plane angles. The two never share a file.
 
     `frames` must be every analysed frame in frame order. Frames without angles
     (no subject or `pose_failed`) get no rows, but they restart the filter, so
@@ -70,7 +104,7 @@ def write_angles(path: Path, frames: Sequence[AnalyzedFrame]) -> int:
     """
     columns: dict[str, list[Any]] = {name: [] for name in schemas.ANGLES.names}
     timestamps = [f.timestamp_ns for f in frames]
-    by_name = [{a.name: a for a in f.angles} for f in frames]
+    by_name = [{a.name: a for a in (f.monocular_angles if monocular else f.angles)} for f in frames]
     smoothed = {}
     for name in ANGLE_NAMES:
         series = [angles[name].value_deg if angles else None for angles in by_name]
@@ -78,7 +112,7 @@ def write_angles(path: Path, frames: Sequence[AnalyzedFrame]) -> int:
             series = fold_hip_degrees(series)
         smoothed[name] = one_euro(timestamps, series)
     for i, frame in enumerate(frames):
-        if not frame.angles:
+        if not by_name[i]:
             continue
         for name in ANGLE_NAMES:
             raw = by_name[i][name]

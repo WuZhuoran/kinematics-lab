@@ -1,0 +1,16 @@
+{
+  "name": "instanthmr-medium-commercial-fit1",
+  "version": "1.1",
+  "task": "monocular-3d-pose",
+  "source_url": "https://huggingface.co/momolesang/InstantHMR/resolve/main/instanthmr-medium-commercial-fit1.onnx",
+  "license": "LicenseRef-SAM",
+  "license_url": "https://github.com/Naturalpad-studio/InstantHMR/blob/6b187ea/LICENSE-SAM",
+  "sha256": "48d26dce52da3fb167922e36734c16b64d08d439230801414ee484be41d4fe35",
+  "file_name": "instanthmr-medium-commercial-fit1.onnx",
+  "keypoint_format": "MHR-70",
+  "input_size": [
+    288,
+    288
+  ],
+  "notes": "InstantHMR network with one kinematic fit step (decision 0012). Needs the mhr-body model. The authors state that medium-commercial was trained only on images that may be used commercially; its teacher is SAM 3D Body. SAM License terms: use, including commercial use, is allowed; pass the licence text on with the weights; acknowledge the SAM Materials in publications; no military, weapons, nuclear or espionage use, and no reverse engineering. It is not an open-source licence. Not fine-tuned on project data."
+}

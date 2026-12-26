@@ -1,8 +1,9 @@
-"""Create a pose estimator from manifests in the model registry."""
+"""Create pose estimators from manifests in the model registry."""
 
 from pathlib import Path
 
 from kinematics_lab.pose.base import PoseEstimator
+from kinematics_lab.pose.instanthmr_backend import InstantHmrBackend
 from kinematics_lab.pose.registry import ModelManifestError, load_registry
 
 
@@ -42,3 +43,26 @@ def create_estimator(
             manifest, registry[detector_key], weights_dir, device=device, tensorrt=tensorrt
         )
     raise ModelManifestError(f"{model_key}: no backend for {suffix} weights")
+
+
+def create_monocular_estimator(
+    model_key: str,
+    body_key: str,
+    *,
+    manifests_dir: Path,
+    weights_dir: Path,
+    focal_px: float | None = None,
+    tensorrt: bool = False,
+) -> InstantHmrBackend:
+    """Create the backend that estimates 3D joints from one camera.
+
+    Raises:
+        ModelManifestError: A key is not registered or names another kind of model.
+    """
+    registry = load_registry(manifests_dir)
+    for key in (model_key, body_key):
+        if key not in registry:
+            raise ModelManifestError(f"{key} not in {manifests_dir}; have {sorted(registry)}")
+    return InstantHmrBackend(
+        registry[model_key], registry[body_key], weights_dir, focal_px=focal_px, tensorrt=tensorrt
+    )
