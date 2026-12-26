@@ -45,6 +45,7 @@ from kinematics_lab.capture.nicla_source import (
     NiclaSource,
 )
 from kinematics_lab.capture.session_source import RecordedSessionSource, find_camera
+from kinematics_lab.capture.spinnaker_source import VIDEO_MODES, SpinnakerSource
 from kinematics_lab.geometry.angles import ANGLE_NAMES, CONVENTION_VERSION
 from kinematics_lab.monitoring.performance import PerformanceReport
 from kinematics_lab.pose.loader import create_estimator
@@ -106,6 +107,7 @@ def build_parser() -> argparse.ArgumentParser:
     nicla = commands.add_parser(
         "nicla", help="stream from a Nicla Vision and report frame rate and drops"
     )
+    add_size_argument(nicla)
     add_nicla_arguments(nicla)
     nicla.add_argument("--camera-id", default="nicla-01", help="camera name for the frames")
     nicla.add_argument("--session-id", default="nicla-check", help="session name for the frames")
@@ -115,15 +117,35 @@ def build_parser() -> argparse.ArgumentParser:
     nicla.add_argument("--snapshot", type=Path, help="save the last frame to this image file")
     nicla.set_defaults(handler=run_nicla)
 
+    flir = commands.add_parser(
+        "flir", help="stream from a FLIR camera and report frame rate and drops"
+    )
+    add_size_argument(flir)
+    add_flir_arguments(flir)
+    flir.add_argument("--camera-id", help="camera name for the frames; defaults to flir-<serial>")
+    flir.add_argument("--session-id", default="flir-check", help="session name for the frames")
+    flir.add_argument(
+        "--seconds", type=float, default=10.0, help="how long to stream; Ctrl+C stops early"
+    )
+    flir.add_argument("--snapshot", type=Path, help="save the last frame to this image file")
+    flir.set_defaults(handler=run_flir)
+
     record = commands.add_parser(
         "record", help="record a session with its frame identities and manifest"
     )
     record.add_argument(
-        "--camera", choices=["nicla", "file"], default="nicla", help="where frames come from"
+        "--camera",
+        choices=["nicla", "flir", "file"],
+        default="nicla",
+        help="where frames come from",
     )
     record.add_argument("--video", type=Path, help="video to record from with --camera file")
-    record.add_argument("--camera-id", help="camera name; defaults to nicla-01 or file-01")
+    record.add_argument(
+        "--camera-id", help="camera name; defaults to nicla-01, flir-<serial> or file-01"
+    )
+    add_size_argument(record)
     add_nicla_arguments(record)
+    add_flir_arguments(record)
     record.add_argument(
         "--data-root", type=Path, required=True, help="directory with consent/ and sessions/"
     )
@@ -323,10 +345,49 @@ def add_nicla_arguments(parser: argparse.ArgumentParser) -> None:
         help="connect to the Nicla over Wi-Fi instead of USB, e.g. 192.168.1.50 "
         f"(default port {WIFI_PORT}); `kinlab nicla` over USB prints the address",
     )
-    parser.add_argument(
-        "--size", choices=[f"{w}x{h}" for w, h in SUPPORTED_SIZES], default="640x480"
-    )
     parser.add_argument("--quality", type=int, default=50, help="JPEG quality on the Nicla, 1-100")
+
+
+def add_size_argument(parser: argparse.ArgumentParser) -> None:
+    """Add `--size`. The camera source refuses sizes it doesn't support."""
+    nicla, flir = (
+        ", ".join(f"{w}x{h}" for w, h in sizes) for sizes in (SUPPORTED_SIZES, VIDEO_MODES)
+    )
+    parser.add_argument(
+        "--size",
+        type=parse_size,
+        default=(None, None),
+        metavar="WIDTHxHEIGHT",
+        help=f"image size. Nicla: {nicla} (default 640x480). FLIR: {flir} (default 1224x1024)",
+    )
+
+
+def parse_size(text: str) -> tuple[int, int]:
+    """Read a size such as `640x480`."""
+    width, height = text.split("x")
+    return int(width), int(height)
+
+
+def add_flir_arguments(parser: argparse.ArgumentParser) -> None:
+    """Add the options of the FLIR cameras."""
+    parser.add_argument("--serial", help="serial number, if several FLIR cameras are connected")
+    parser.add_argument("--fps", type=float, help="FLIR frame rate (default 60)")
+    parser.add_argument(
+        "--exposure-us", type=float, help="FLIR exposure in microseconds (default: automatic)"
+    )
+    parser.add_argument("--gain-db", type=float, help="FLIR gain in decibels (default: automatic)")
+
+
+def camera_settings(args: argparse.Namespace) -> CameraSettings:
+    """Settings from the options of `add_size_argument` and `add_flir_arguments`."""
+    width, height = args.size
+    return CameraSettings(
+        width=width,
+        height=height,
+        frame_rate=args.fps,
+        exposure_us=args.exposure_us,
+        gain_db=args.gain_db,
+    )
 
 
 def default_nicla_port() -> Path:
@@ -414,13 +475,11 @@ def describe_nicla_wifi(status: dict[str, Any] | None) -> str:
 
 def run_nicla(args: argparse.Namespace) -> int:
     """Stream from a Nicla Vision and print its frame rate, intervals and drops."""
-    width, height = (int(value) for value in args.size.split("x"))
+    width, height = args.size
     port = args.wifi or args.port
     source = NiclaSource(
         port, camera_id=args.camera_id, session_id=args.session_id, jpeg_quality=args.quality
     )
-    timestamps: list[int] = []
-    last = None
     with opened(source, CameraSettings(width=width, height=height)) as info:
         print(
             f"{info.model} on {port}: {info.width}x{info.height}, "
@@ -428,16 +487,39 @@ def run_nicla(args: argparse.Namespace) -> int:
             f"{info.frame_rate:.1f} fps on the board"
         )
         print(f"Wi-Fi: {describe_nicla_wifi(info.applied_settings.get('wifi'))}")
-        end_ns = host_monotonic_ns() + round(args.seconds * 1e9)
-        try:
-            while host_monotonic_ns() < end_ns:
-                packet = source.read(timeout_s=1.0)
-                if packet is not None:
-                    timestamps.append(packet.timestamp_ns)
-                    last = packet
-        except KeyboardInterrupt:
-            print("stopped")
-        stats = source.stats()
+        report_stream(source, args.seconds, args.snapshot, unusable="undecodable")
+    return 0
+
+
+def run_flir(args: argparse.Namespace) -> int:
+    """Stream from a FLIR camera and print its settings, frame rate, intervals and drops."""
+    source = SpinnakerSource(args.serial, camera_id=args.camera_id, session_id=args.session_id)
+    with opened(source, camera_settings(args)) as info:
+        applied = info.applied_settings
+        print(
+            f"{info.model} {applied['serial']}: {info.width}x{info.height} {info.pixel_format}, "
+            f"{info.frame_rate:.1f} fps, firmware {applied['firmware']}, {applied['driver']}"
+        )
+        report_stream(source, args.seconds, args.snapshot, unusable="incomplete")
+    return 0
+
+
+def report_stream(
+    source: CameraSource, seconds: float, snapshot: Path | None, *, unusable: str
+) -> None:
+    """Read an open camera for `seconds` and print its frame rate, intervals and drops."""
+    timestamps: list[int] = []
+    last = None
+    end_ns = host_monotonic_ns() + round(seconds * 1e9)
+    try:
+        while host_monotonic_ns() < end_ns:
+            packet = source.read(timeout_s=1.0)
+            if packet is not None:
+                timestamps.append(packet.timestamp_ns)
+                last = packet
+    except KeyboardInterrupt:
+        print("stopped")
+    stats = source.stats()
     if len(timestamps) >= 2:
         intervals_ms = np.diff(timestamps) / 1e6
         duration_s = (timestamps[-1] - timestamps[0]) / 1e9
@@ -450,15 +532,16 @@ def run_nicla(args: argparse.Namespace) -> int:
     else:
         print(f"frames: {stats.frames}")
     print(
-        f"dropped: {stats.dropped_frames}, undecodable: {stats.incomplete_frames}, "
+        f"dropped: {stats.dropped_frames}, {unusable}: {stats.incomplete_frames}, "
         f"reconnects: {stats.reconnects}"
     )
-    if args.snapshot is not None and last is not None:
-        args.snapshot.parent.mkdir(parents=True, exist_ok=True)
-        if not cv2.imwrite(str(args.snapshot), last.image):
-            raise CaptureError(f"could not write {args.snapshot}")
-        print(f"wrote frame {last.frame_id} to {args.snapshot}")
-    return 0
+    if last is not None and last.exposure_us is not None and last.gain_db is not None:
+        print(f"last frame: exposure {last.exposure_us:.0f} us, gain {last.gain_db:.1f} dB")
+    if snapshot is not None and last is not None:
+        snapshot.parent.mkdir(parents=True, exist_ok=True)
+        if not cv2.imwrite(str(snapshot), last.image):
+            raise CaptureError(f"could not write {snapshot}")
+        print(f"wrote frame {last.frame_id} to {snapshot}")
 
 
 def run_record(args: argparse.Namespace) -> int:
@@ -568,14 +651,17 @@ def create_source(args: argparse.Namespace, session_id: str) -> tuple[CameraSour
             args.video, camera_id=args.camera_id or "file-01", session_id=session_id, realtime=True
         )
         return file_source, CameraSettings()
-    width, height = (int(value) for value in args.size.split("x"))
+    settings = camera_settings(args)
+    if args.camera == "flir":
+        flir = SpinnakerSource(args.serial, camera_id=args.camera_id, session_id=session_id)
+        return flir, settings
     nicla = NiclaSource(
         args.wifi or args.port,
         camera_id=args.camera_id or "nicla-01",
         session_id=session_id,
         jpeg_quality=args.quality,
     )
-    return nicla, CameraSettings(width=width, height=height)
+    return nicla, settings
 
 
 def run_overlay(args: argparse.Namespace) -> int:
