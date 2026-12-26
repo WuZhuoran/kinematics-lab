@@ -6,7 +6,8 @@
 # The base image provides Python 3.12 and CUDA builds of PyTorch and TensorRT.
 # Its PyTorch is compiled against NumPy 1.x, so the image pins torch,
 # torchvision and NumPy to the base image's versions for every pip install.
-ARG BASE_IMAGE=nvcr.io/nvidia/pytorch:25.08-py3
+# The digest pins the exact image, because a tag can be moved.
+ARG BASE_IMAGE=nvcr.io/nvidia/pytorch:25.08-py3@sha256:ace9a848c0ae543317e3c4763b6b4248961c47902625abfe3c77a0fb931c50fb
 FROM ${BASE_IMAGE}
 
 # OpenCV's wheels need X client libraries, which the base image leaves out.
