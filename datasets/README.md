@@ -16,7 +16,9 @@ Keep raw video, annotations and derived poses in separate folders. School
 phone recordings belong in `reference/`; they are demonstrations, not 3D
 ground truth.
 
-Application sessions are written to `recordings/`, which is also ignored.
+Application sessions are written under a data root outside the repository,
+`~/kinlab` on the Jetson. `recordings/` and `sessions/` are ignored too, in case
+one ends up in a checkout.
 
 ## Public datasets
 
