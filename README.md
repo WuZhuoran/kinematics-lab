@@ -96,7 +96,9 @@ uv run kinlab score reference/repetitions__$M.json attempt/repetitions__$M.json
 
 Each kick gets a movement accuracy score from 0 to 100 %, with a score for the
 joint angles, key positions, phase timing and foot path. The values and frames
-behind them go into `comparison__<run>.json` in the attempt's session. Use
+behind them go into `comparison__<run>.json` in the attempt's session. Up to three
+hints per kick say what to change, for example `Chamber: bend the right knee 20°
+more`, with the frame to look at. An instructor has not reviewed them yet. Use
 `--reference-rep 2` to compare with another reference kick, and `--mirror` to
 compare a left kick with a right one.
 
