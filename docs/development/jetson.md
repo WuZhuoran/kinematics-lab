@@ -29,19 +29,24 @@ The application runs in an image built from NVIDIA's PyTorch container, which
 provides Python 3.12 and CUDA builds of PyTorch and TensorRT
 ([decision 0008](../decisions/0008-jetpack-7-python-3-12-container.md)).
 
-**Prerequisites:** JetPack 7.2 with Docker and the NVIDIA container runtime,
-your user in the `docker` group, about 35 GB free for the base image, and
-`nvcr.io/nvidia/pytorch:25.08-py3` pulled.
+**Prerequisites:** JetPack 7.2 and about 45 GB of free space.
 
 **Steps:**
 
-1. Build the image from the repository root. Rebuild after dependencies change;
-   code changes don't need a rebuild, because the repository is mounted over
-   the image's editable install.
+1. Run the setup script from the repository root. It prints the JetPack, CUDA
+   and TensorRT versions, installs missing packages, builds the image, checks
+   that PyTorch and TensorRT work on the GPU, and runs the tests:
 
    ```sh
-   scripts/jetson/kinlab-docker.sh build
+   scripts/jetson/setup.sh
    ```
+
+   It is safe to run again. `scripts/jetson/setup.sh --check` only reports
+   versions and problems. The base image is pinned by digest in the Dockerfile.
+
+   After dependencies change, rebuild with `scripts/jetson/kinlab-docker.sh
+   build`. Code changes don't need a rebuild, because the repository is mounted
+   over the image's editable install.
 
 2. Put clips and model weights under `~/kinlab` (set `KINLAB_DATA` to use
    another directory). It is mounted at `/data`, outside Git:
