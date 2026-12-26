@@ -195,9 +195,12 @@ def test_a_dead_recorder_process_is_reported(tmp_path):
         write_until_it_fails()
 
 
-def test_the_mp4_has_as_many_frames_as_the_recording(plan):
+@pytest.mark.parametrize("pixel_format", ["BGR8", "Mono8"])
+def test_the_mp4_has_as_many_frames_as_the_recording(plan, pixel_format):
     ticks = iter(range(0, 10**12, 33_000_000))
-    source = FakeCameraSource(range(45), width=64, height=48, clock=lambda: next(ticks))
+    source = FakeCameraSource(
+        range(45), width=64, height=48, pixel_format=pixel_format, clock=lambda: next(ticks)
+    )
     session = record(plan, source)
     out = session.directory / "derived" / "fake-01" / "video.mp4"
 

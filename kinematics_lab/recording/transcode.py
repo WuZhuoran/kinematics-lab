@@ -18,13 +18,13 @@ def transcode(raw_directory: Path, out: Path) -> int:
     and pixels stay in the raw frames, which are not changed.
 
     Raises:
-        TranscodeError: The frames aren't BGR8, or the MP4 has another number of frames.
+        TranscodeError: The frames have an unsupported format, or some are missing from the MP4.
     """
     frames = RawFrameReader(raw_directory)
     if len(frames) < 2:
         raise TranscodeError(f"{raw_directory} has {len(frames)} frames; an MP4 needs at least 2")
     first, last = frames.read(0), frames.read(len(frames) - 1)
-    if first.pixel_format != "BGR8":
+    if first.pixel_format not in ("BGR8", "Mono8"):
         raise TranscodeError(f"cannot transcode {first.pixel_format} frames")
     fps = (len(frames) - 1) / ((last.timestamp_ns - first.timestamp_ns) / 1e9)
     height, width = first.image.shape[:2]
@@ -33,7 +33,7 @@ def transcode(raw_directory: Path, out: Path) -> int:
         if not writer.isOpened():
             raise TranscodeError(f"OpenCV cannot write {out}")
         for index in range(len(frames)):
-            writer.write(frames.read(index).image)
+            writer.write(frames.read(index).bgr())
     finally:
         writer.release()
     written = _count_frames(out)

@@ -20,7 +20,7 @@ from kinematics_lab.pose.registry import ModelManifest
 
 
 class FakeCameraSource:
-    """Yields synthetic BGR frames with the given IDs, stamped by `clock`.
+    """Yields synthetic `BGR8` or `Mono8` frames with the given IDs, stamped by `clock`.
 
     The pixel value of each frame encodes its frame ID modulo 256, so tests can
     check that an image travelled with its identity.
@@ -34,13 +34,14 @@ class FakeCameraSource:
         session_id: str = "test-session",
         width: int = 8,
         height: int = 6,
+        pixel_format: str = "BGR8",
         clock: Clock = host_monotonic_ns,
     ) -> None:
         self.camera_id = camera_id
         self._session_id = session_id
         self._frame_ids = list(frame_ids)
-        self._width = width
-        self._height = height
+        self._shape = (height, width, 3) if pixel_format == "BGR8" else (height, width)
+        self._pixel_format = pixel_format
         self._clock = clock
         self._stats = CaptureStats()
         self._gaps = FrameIdGapDetector(camera_id, self._stats)
@@ -48,7 +49,8 @@ class FakeCameraSource:
         self.closed = False
 
     def open(self, settings: CameraSettings) -> CameraInfo:
-        return CameraInfo(self.camera_id, "fake", self._width, self._height, 30.0, "BGR8")
+        height, width = self._shape[:2]
+        return CameraInfo(self.camera_id, "fake", width, height, 30.0, self._pixel_format)
 
     def read(self, timeout_s: float = 1.0) -> FramePacket | None:
         if self._next >= len(self._frame_ids):
@@ -57,7 +59,7 @@ class FakeCameraSource:
         self._next += 1
         self._gaps.check(frame_id)
         self._stats.frames += 1
-        image = np.full((self._height, self._width, 3), frame_id % 256, dtype=np.uint8)
+        image = np.full(self._shape, frame_id % 256, dtype=np.uint8)
         return FramePacket(
             session_id=self._session_id,
             camera_id=self.camera_id,
@@ -65,7 +67,7 @@ class FakeCameraSource:
             timestamp_ns=self._clock(),
             timestamp_source="host_monotonic",
             image=image,
-            pixel_format="BGR8",
+            pixel_format=self._pixel_format,
         )
 
     def close(self) -> None:
@@ -112,7 +114,7 @@ class FakePoseEstimator:
 
     def infer(self, frame: FramePacket) -> PoseFrame:
         count = len(SKELETONS[self.manifest.skeleton].keypoints)
-        value = float(frame.image[0, 0, 0])
+        value = float(frame.bgr()[0, 0, 0])
         person = PersonPose(
             person_id=0,
             bbox_xyxy=(0.0, 0.0, float(frame.image.shape[1]), float(frame.image.shape[0])),
