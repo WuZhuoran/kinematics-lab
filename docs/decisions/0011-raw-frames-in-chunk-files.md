@@ -1,6 +1,6 @@
 # 0011: Record raw frames in chunk files and transcode afterwards
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-25
 
 ## Context
