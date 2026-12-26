@@ -178,7 +178,7 @@ in `docs/decisions`.
 | TC-I-011 | Session comparison | SRS-CMP-001, SRS-CMP-002 | Integration | Jetson / CI | 1 | Compare two front-kick sessions | Time-normalised curves + statistics produced; DTW (if present) labelled experimental |
 | TC-I-012 | Directory layout and repo hygiene | SRS-DATA-001, SRS-DATA-006 | Inspection | Jetson + repo | 1 | Inspect data root and repository; run git check for media/weights | Layout matches §6; no media/weights in Git |
 | TC-I-013 | Access control | SRS-DATA-007 | Integration | Jetson | 1 | Attempt read as non-member user | Access denied |
-| TC-H-001 | Nicla stream on Jetson | SRS-CAP-006 | Hardware-in-loop | Jetson + Nicla | 1 | Run official streaming example; receive with NiclaSource 10 min | Stream received; reconnects/gaps logged; measured FPS and jitter reported |
+| TC-H-001 | Nicla stream on Jetson | SRS-CAP-006 | Hardware-in-loop | Jetson + Nicla | 1 | Receive with NiclaSource for 10 min over USB, and again over Wi-Fi | Stream received; reconnects/gaps logged; measured FPS and jitter reported |
 | TC-H-002 | 10-minute soak (Nicla) | SRS-REC-006, SRS-NFR-005 | Hardware-in-loop | Jetson + Nicla | 1 | Record + live inference 10 min; inference slowed in second 5 min | No crash; memory growth <5 % (provisional); all drops accounted; mapping verified on replay |
 | TC-H-003 | Live performance | SRS-NFR-002, SRS-VIEW-004 | Hardware-in-loop | Jetson + Nicla | 1 | Live session with default model, TensorRT FP16 | ≥15 FPS inference, p95 latency ≤150 ms (provisional); values displayed |
 | TC-H-004 | Offline-only operation | SRS-NFR-001 | Hardware-in-loop | Jetson | 1 | Disable network; run record/analyze/view | All functions work |

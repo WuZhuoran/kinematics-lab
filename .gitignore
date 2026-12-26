@@ -9,6 +9,9 @@
 *.parquet
 *.raw
 
+# Wi-Fi password for the Nicla Vision
+wifi.json
+
 # Keep model manifests, licenses and checksums in Git, not weights or engines
 *.pt
 *.pth

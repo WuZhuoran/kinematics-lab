@@ -1,8 +1,8 @@
-"""Arduino Nicla Vision over USB serial through the `CameraSource` interface.
+"""Arduino Nicla Vision over USB serial or Wi-Fi through the `CameraSource` interface.
 
 The Nicla runs `scripts/nicla/main.py` under OpenMV firmware and answers
-requests on its USB serial port with protocol 1. All integers are
-little-endian:
+requests with protocol 1, on its USB serial port or on a TCP connection. All
+integers are little-endian:
 
     host  -> Nicla  b"KLHI" <HHB width, height, JPEG quality>  apply settings, reset counter
     Nicla -> host   b"KLOK" <I n> and n bytes of JSON           settings applied
@@ -20,12 +20,14 @@ import json
 import logging
 import os
 import select
+import socket
 import struct
 import sys
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Protocol, Self
 
 import cv2
 import numpy as np
@@ -47,6 +49,7 @@ PROTOCOL_VERSION = 1
 MODEL = "Arduino Nicla Vision"
 SUPPORTED_SIZES = ((160, 120), (320, 240), (640, 480))
 DEFAULT_SIZE = (640, 480)
+WIFI_PORT = 5600
 
 _HELLO = struct.Struct("<4sHHB")
 _REPLY = struct.Struct("<4sI")
@@ -55,8 +58,8 @@ _MAX_REPLY_BYTES = 64 * 1024
 _MAX_JPEG_BYTES = 1024 * 1024
 _READ_CHUNK = 64 * 1024
 _INSTALL_HINT = (
-    "check that scripts/nicla/main.py is installed as main.py on the Nicla, "
-    "that the board was reset afterwards and that OpenMV IDE is not connected"
+    "check that scripts/nicla/install.py was run, that the board was reset "
+    "afterwards and that no other program is connected to it"
 )
 
 
@@ -68,8 +71,32 @@ class NiclaReportedError(NiclaProtocolError):
     """The script on the Nicla reported an error, for example a sensor timeout."""
 
 
+@dataclass(frozen=True)
+class NetworkAddress:
+    """Where the Nicla listens on the local network."""
+
+    host: str
+    port: int = WIFI_PORT
+
+    @classmethod
+    def parse(cls, text: str) -> Self:
+        """Read `host` or `host:port`.
+
+        Raises:
+            ValueError: The port isn't a number from 1 to 65535, or the host is missing.
+        """
+        host, _, port = text.partition(":")
+        number = int(port) if port else WIFI_PORT
+        if not host or not 1 <= number <= 65535:
+            raise ValueError(f"expected HOST or HOST:PORT, got {text!r}")
+        return cls(host, number)
+
+    def __str__(self) -> str:
+        return f"{self.host}:{self.port}"
+
+
 class ByteStream(Protocol):
-    """Byte transport to the Nicla, such as its USB serial port."""
+    """Byte transport to the Nicla: its USB serial port or a TCP connection."""
 
     def read(self, max_bytes: int, timeout_s: float) -> bytes:
         """Return 1 to `max_bytes` bytes, or `b""` if none arrived within `timeout_s`.
@@ -144,6 +171,43 @@ class SerialPort:
         if self._fd >= 0:
             os.close(self._fd)
             self._fd = -1
+
+
+class TcpStream:
+    """TCP connection to a Nicla on the local network.
+
+    The connection is neither encrypted nor authenticated, so use it only on a
+    network where everyone may see the video.
+
+    Raises:
+        OSError: The Nicla can't be reached within `connect_timeout_s`.
+    """
+
+    def __init__(self, address: NetworkAddress, connect_timeout_s: float = 5.0) -> None:
+        self._socket = socket.create_connection((address.host, address.port), connect_timeout_s)
+        # Frame requests are 4 bytes; don't hold them back to fill a packet.
+        self._socket.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+
+    def read(self, max_bytes: int, timeout_s: float) -> bytes:
+        readable, _, _ = select.select([self._socket], [], [], max(timeout_s, 0.0))
+        if not readable:
+            return b""
+        data = self._socket.recv(max_bytes)
+        if not data:
+            raise ConnectionError("the Nicla closed the connection")
+        return data
+
+    def write(self, data: bytes) -> None:
+        self._socket.settimeout(1.0)
+        self._socket.sendall(data)
+
+    def close(self) -> None:
+        self._socket.close()
+
+
+def open_stream(port: Path | NetworkAddress) -> ByteStream:
+    """Open the serial port or network address `port`."""
+    return TcpStream(port) if isinstance(port, NetworkAddress) else SerialPort(port)
 
 
 class _Connection:
@@ -237,7 +301,7 @@ def _find_reply(buffer: bytearray) -> int:
 
 
 class NiclaSource:
-    """Live frames from an Arduino Nicla Vision on a USB serial port.
+    """Live frames from an Arduino Nicla Vision on USB or Wi-Fi.
 
     Frames are decoded to BGR8. `frame_id` advances with the Nicla's frame
     counter, so a frame that fails to decode leaves a gap that is recorded as a
@@ -246,11 +310,11 @@ class NiclaSource:
     are estimated from the frame rate and recorded as a drop event.
 
     Args:
-        port: Serial device of the Nicla, for example `/dev/ttyACM0`.
+        port: Serial device of the Nicla, for example `/dev/ttyACM0`, or its network address.
         camera_id: Camera name to put in every packet.
         session_id: Session name to put in every packet.
         jpeg_quality: JPEG quality the Nicla compresses frames with, 1 to 100. Larger
-            frames take longer over USB and can lower the frame rate.
+            frames take longer to send and can lower the frame rate.
         open_stream: Opens the byte stream to `port`; tests pass a fake.
         clock: Monotonic clock for timestamps and timeouts, in nanoseconds.
         sleep: Sleep function used between reconnect attempts, in seconds.
@@ -262,12 +326,12 @@ class NiclaSource:
 
     def __init__(
         self,
-        port: Path,
+        port: Path | NetworkAddress,
         *,
         camera_id: str,
         session_id: str,
         jpeg_quality: int = 50,
-        open_stream: Callable[[Path], ByteStream] = SerialPort,
+        open_stream: Callable[[Path | NetworkAddress], ByteStream] = open_stream,
         clock: Clock = host_monotonic_ns,
         sleep: Callable[[float], None] = time.sleep,
         hello_timeout_s: float = 10.0,
@@ -325,7 +389,11 @@ class NiclaSource:
             height=height,
             frame_rate=float(self._details["warmup_fps"]),
             pixel_format="BGR8",
-            applied_settings={"port": str(self._port), "transport": "usb-serial", **self._details},
+            applied_settings={
+                "port": str(self._port),
+                "transport": "wifi-tcp" if isinstance(self._port, NetworkAddress) else "usb-serial",
+                **self._details,
+            },
         )
         logger.info(
             "camera_id=%s opened %s on %s: %dx%d, JPEG quality %d, OpenMV %s",
@@ -360,7 +428,7 @@ class NiclaSource:
             return None
 
     def close(self) -> None:
-        """Close the serial port. Safe to call twice."""
+        """Close the connection. Safe to call twice."""
         if self._connection is not None:
             self._connection.close()
             self._connection = None
@@ -410,7 +478,7 @@ class NiclaSource:
         if details.get("protocol") != PROTOCOL_VERSION:
             raise CaptureError(
                 f"{self.camera_id}: the Nicla speaks stream protocol {details.get('protocol')!r}, "
-                f"not {PROTOCOL_VERSION}; copy scripts/nicla/main.py to it again"
+                f"not {PROTOCOL_VERSION}; run scripts/nicla/install.py again"
             )
         applied = (details.get("width"), details.get("height"))
         if applied != self._size:

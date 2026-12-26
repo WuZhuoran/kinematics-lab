@@ -21,7 +21,7 @@ This URS states what users need from Kinematics Lab in their own terms. It is th
 
 - Indoor training space (dojang or studio), one person in the capture area for Phases 1–2.
 - Local processing on a Jetson Orin Nano; no cloud upload of recordings.
-- Camera sources: recorded files, Arduino Nicla Vision (Wi-Fi), Teledyne FLIR (USB3/GigE, model TBC).
+- Camera sources: recorded files, Arduino Nicla Vision (USB; Wi-Fi as a backup), Teledyne FLIR (USB3/GigE, model TBC).
 - First movement: Taekwondo front kick (5 repetitions). Further checks: T-pose, walking, squats, simple dance step.
 
 ## 4. User requirements
