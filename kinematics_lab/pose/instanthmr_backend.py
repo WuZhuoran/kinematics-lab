@@ -140,11 +140,18 @@ class InstantHmrBackend:
             raise ModelManifestError(f"{body.key} is not a body model")
         import onnxruntime as ort
 
+        options = ort.SessionOptions()
+        # Its threads would otherwise keep all CPU cores busy between two calls and slow
+        # down the 2D models, which run at the same time.
+        options.add_session_config_entry("session.intra_op.allow_spinning", "0")
+
         self.manifest = manifest
         self.focal_px = focal_px
         self._runtime = "tensorrt-cuda" if tensorrt else "onnx-cpu"
         network_path = verify_weights(manifest, weights_dir)
-        session = ort.InferenceSession(str(network_path), providers=["CPUExecutionProvider"])
+        session = ort.InferenceSession(
+            str(network_path), options, providers=["CPUExecutionProvider"]
+        )
         metadata = session.get_modelmeta().custom_metadata_map
         if metadata.get("crops") != "1" or metadata.get("cliff_focal") != "true":
             raise ModelManifestError(f"{manifest.key}: only graphs with one fitted crop work here")
@@ -156,7 +163,7 @@ class InstantHmrBackend:
             )
             self._network = named_inference(TensorRtEngine(engine))
         self._body = ort.InferenceSession(
-            str(verify_weights(body, weights_dir)), providers=["CPUExecutionProvider"]
+            str(verify_weights(body, weights_dir)), options, providers=["CPUExecutionProvider"]
         )
 
     @property
