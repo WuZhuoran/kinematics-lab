@@ -7,14 +7,14 @@ measures the knee and hip flexion error, against the motion-capture angles, of:
 
 - the image-plane angles (the package's ``compute_angles``);
 - FMPose3D and MotionAGFormer-XS lifting the 2D sequence (50 Hz, the kick plus 0.6 s
-  either side, so MotionAGFormer has its window);
+  either side, so MotionAGFormer has its window), scored at 25 Hz inside the kick;
 - two cameras 60 degrees apart (side-on plus yaw 60), triangulated, as a reference.
 
 Projected joint centres are cleaner than a detector's keypoints and the head points
 are approximations (forehead and back-of-head markers for eyes and ears), so this
 isolates the view geometry; real keypoint errors are in mono3d_mads and mono3d_3dpw.
 
-    python scripts/benchmarks/mono3d_kicks.py [--file-step 2] [--noise 5] [--max-files N]
+    python scripts/benchmarks/mono3d_kicks.py [--file-step 3] [--noise 5] [--max-files N]
 """
 
 import argparse
@@ -68,7 +68,8 @@ def prepare(item: tuple) -> list[dict]:
         frames = np.arange(max(0, start - pad), min(len(xyz), end + pad + 1), step)
         if np.isnan(xyz[frames]).any():
             continue
-        inside = (frames >= start) & (frames <= end)
+        # Score every second frame inside the kick (25 Hz); the 50 Hz input gives the context.
+        inside = (frames >= start) & (frames <= end) & (np.arange(len(frames)) % 2 == 0)
         cams = mocap_kicks.side_cameras(trial, side, peak, (*YAWS, STEREO_YAW))
         gt = xyz[frames][:, NAMES12]
         kick = {
@@ -104,7 +105,7 @@ def main() -> int:
     """Run the benchmark and write `mono3d_kicks.json`."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--max-files", type=int)
-    parser.add_argument("--file-step", type=int, default=2, help="use every n-th file")
+    parser.add_argument("--file-step", type=int, default=3, help="use every n-th file")
     parser.add_argument("--noise", type=float, nargs="+", default=NOISE_PX, help="pixels")
     args = parser.parse_args()
     paths = mocap_kicks.kyokushin_paths(args.max_files)[:: args.file_step]
