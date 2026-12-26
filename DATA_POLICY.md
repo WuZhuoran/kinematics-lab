@@ -29,7 +29,9 @@ Obtain permission before recording. Record each kind of use separately:
 
 For minors, obtain consent from the school and from a parent or guardian.
 Existing school recordings need the same permissions before processing.
-Store consent records with the session manifest, not in Git.
+Never store consent records in Git. The [consent process](docs/consent/README.md)
+has the forms and explains the consent register; each session manifest holds the
+consent ID.
 
 Participants can withdraw consent. Delete their raw and derived data and note
 the deletion in the affected manifests. Models already trained on that data
