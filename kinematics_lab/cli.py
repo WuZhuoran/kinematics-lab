@@ -60,6 +60,7 @@ from kinematics_lab.storage.consent import ConsentError
 from kinematics_lab.storage.pose_store import export_csv, read_pose2d, write_angles, write_pose2d
 from kinematics_lab.storage.repetition_store import (
     VIEWS,
+    RepetitionSet,
     correct_repetition,
     load_track,
     read_repetitions,
@@ -70,6 +71,12 @@ from kinematics_lab.storage.retention import audit_log_path, check_retention, de
 from kinematics_lab.storage.score_store import compare_with_reference, write_comparison
 from kinematics_lab.tracking.subject_selector import SubjectSelector
 from kinematics_lab.viewer.curves import draw_curves
+from kinematics_lab.viewer.differences import (
+    DifferenceView,
+    ShownRepetition,
+    play_differences,
+    render_differences,
+)
 from kinematics_lab.viewer.frames import Frames, SessionFrames, VideoFrames
 from kinematics_lab.viewer.overlay import draw_pose_frame
 from kinematics_lab.viewer.player import SessionData, identity, play, render_video
@@ -207,6 +214,31 @@ def build_parser() -> argparse.ArgumentParser:
         "--mirror", action="store_true", help="compare left kicks with a right one, or vice versa"
     )
     score.set_defaults(handler=run_score)
+
+    differences = commands.add_parser(
+        "differences", help="show a kick next to the reference and what to change (experimental)"
+    )
+    differences.add_argument("reference", type=Path, help="repetitions JSON file of the reference")
+    differences.add_argument("attempt", type=Path, help="repetitions JSON file of the attempt")
+    differences.add_argument("--rep", type=int, default=1, help="attempt repetition to show")
+    differences.add_argument(
+        "--reference-rep", type=int, default=1, help="reference repetition to compare with"
+    )
+    differences.add_argument(
+        "--mirror", action="store_true", help="compare left kicks with a right one, or vice versa"
+    )
+    for name in ("reference", "attempt"):
+        differences.add_argument(
+            f"--{name}-video", type=Path, help=f"video of the {name}, unless it was recorded here"
+        )
+    differences.add_argument(
+        "--ghost", action="store_true", help="draw the reference skeleton over the attempt"
+    )
+    differences.add_argument("--out", type=Path, help="write an MP4 file instead of a window")
+    differences.add_argument(
+        "--min-score", type=float, default=0.3, help="minimum keypoint confidence to draw"
+    )
+    differences.set_defaults(handler=run_differences)
 
     for name, help_text, handler in (
         ("view", "step through a video or session with stored skeletons and angles", run_view),
@@ -758,6 +790,58 @@ def run_score(args: argparse.Namespace) -> int:
     print("experimental, 2D image plane; similarity to this reference, not a grade")
     print(f"wrote {write_comparison(args.attempt, result, datetime.now(UTC))}")
     return 0
+
+
+def run_differences(args: argparse.Namespace) -> int:
+    """Show one attempt repetition next to the reference, in a window or as a video."""
+    result = compare_with_reference(
+        args.reference, args.attempt, reference_rep=args.reference_rep, mirror=args.mirror
+    )
+    if result.reason is not None:
+        raise SystemExit(f"the sessions can't be compared: {result.reason}")
+    if not 1 <= args.rep <= len(result.repetitions):
+        raise SystemExit(f"{args.attempt} has {len(result.repetitions)} repetitions")
+    score = result.repetitions[args.rep - 1]
+    if not score.metrics:
+        raise SystemExit(f"repetition {args.rep} can't be compared: {score.reason}")
+    with (
+        shown_repetition(
+            args.reference, result.reference, args.reference_rep, args.reference_video
+        ) as reference,
+        shown_repetition(args.attempt, result.attempt, args.rep, args.attempt_video) as attempt,
+    ):
+        view = DifferenceView(
+            reference,
+            attempt,
+            score,
+            improvement_hints(score, result.profile),
+            result.profile,
+            min_score=args.min_score,
+            mirrored=args.mirror,
+        )
+        if args.out is None:
+            play_differences(view, ghost=args.ghost)
+        else:
+            render_differences(view, args.out, ghost=args.ghost)
+            print(f"wrote {args.out}")
+    return 0
+
+
+@contextmanager
+def shown_repetition(
+    path: Path, data: RepetitionSet, number: int, video: Path | None
+) -> Iterator[ShownRepetition]:
+    """Open the images of a repetition: from `video`, or from the recorded session of `path`."""
+    poses = read_pose2d(path.with_name(data.poses_file))
+    track, repetition = load_track(path, data), data.repetitions[number - 1]
+    if video is not None:
+        with VideoFrames(video, data.session_id, data.camera_id) as frames:
+            yield ShownRepetition(frames, poses, track, repetition)
+        return
+    raw = session_layout.raw_dir(path.resolve().parents[2], data.camera_id)
+    if not raw.is_dir():
+        raise SystemExit(f"{data.session_id} has no recorded frames; give its video file")
+    yield ShownRepetition(SessionFrames(raw), poses, track, repetition)
 
 
 def describe_repetition(number: int, rep: Repetition) -> str:

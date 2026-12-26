@@ -261,6 +261,11 @@ and a repetition score of 75 %.
 - **Sampling:** the reference repetition is sampled at 101 evenly spaced times, and the attempt at the same share of the
   same phase. Angles are the smoothed ones. The ankle is used for the foot because every skeleton has it.
 
+`kinlab differences` shows one attempt next to the reference (`kinematics_lab/viewer/differences.py`). Both sides show the
+same one of the 101 aligned steps, each with the frame and skeleton of its own `frame_id`. The ghost is the reference
+skeleton, scaled by the ratio of the leg lengths, moved to the attempt's mid-hip and flipped if the attempt is mirrored.
+A joint is marked where its angle differs by more than the tolerance of the joint-angle path at that step.
+
 The result is stored in `derived/comparison__<run_id>.json` of the attempt session. It holds the reference session and
 repetition, profile version, model ID, angle convention, `space`, mirroring, metric values with frame IDs, coverage,
 scores and hints.

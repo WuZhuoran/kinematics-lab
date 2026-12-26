@@ -102,6 +102,19 @@ more`, with the frame to look at. An instructor has not reviewed them yet. Use
 `--reference-rep 2` to compare with another reference kick, and `--mirror` to
 compare a left kick with a right one.
 
+To see the differences, show a kick next to the reference:
+
+```sh
+uv run kinlab differences reference/repetitions__$M.json attempt/repetitions__$M.json \
+  --rep 1 --ghost --reference-video reference.mp4 --attempt-video attempt.mp4
+```
+
+Both sides show the same point of the kick. `--ghost` draws the reference
+skeleton over yours, joints outside the tolerance are circled, and the hints are
+listed below. `n` and `p` jump between the differences, `a` and `d` step, `g`
+toggles the ghost and `q` quits. Add `--out differences.mp4` to write a video
+instead. Sessions made with `kinlab record` don't need the video options.
+
 The score says how closely a kick matches that one reference. It is not a grade.
 
 Use an RTMPose model for kicks. On a stored poomsae clip, RTMPose-s and RTMPose-m
@@ -160,9 +173,8 @@ troubleshooting.
 
 ## From poses to feedback
 
-Status: Steps 1 to 5 work for front kicks, with experimental tolerances. Showing
-how to improve ([#95](https://github.com/WuZhuoran/kinematics-lab/issues/95)) is
-planned for Phase 4; instructor-approved rules follow in Phase 5.
+Status: These steps work for front kicks, with experimental tolerances and hints.
+Instructor-approved rules follow in Phase 5.
 
 A recording is judged against a reference, such as the instructor performing
 the same technique with the same camera setup:

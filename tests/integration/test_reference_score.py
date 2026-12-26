@@ -3,10 +3,12 @@
 import json
 from pathlib import Path
 
+import cv2
 import numpy as np
 import pytest
 
 from kinematics_lab import cli
+from kinematics_lab.analysis.comparison import CURVE_POINTS
 from kinematics_lab.capture.base import CameraSettings, FramePacket
 from kinematics_lab.pose.base import PoseFrame
 from kinematics_lab.recording.manifest import Movement
@@ -77,3 +79,18 @@ def test_a_recorded_attempt_is_scored_against_a_recorded_reference(
     )
     # Smoothing takes the sharp corner off both peaks, so the difference is a little below 35°.
     assert knee["difference"] == pytest.approx(35, abs=6)
+
+
+def test_the_differences_of_two_recorded_kicks_are_rendered_as_a_video(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reference = recorded_kick(tmp_path, "reference", 5, monkeypatch)
+    attempt = recorded_kick(tmp_path, "attempt", 40, monkeypatch)
+    out = tmp_path / "differences.mp4"
+
+    status = cli.main(["differences", str(reference), str(attempt), "--ghost", "--out", str(out)])
+
+    assert status == 0
+    capture = cv2.VideoCapture(str(out))
+    assert capture.get(cv2.CAP_PROP_FRAME_COUNT) == CURVE_POINTS
+    capture.release()
