@@ -18,6 +18,7 @@ revisit the reasoning instead of rediscovering it.
 | [0010](0010-weighted-movement-accuracy-score.md) | Score movements with weighted metrics and tolerances | Accepted |
 | [0011](0011-raw-frames-in-chunk-files.md) | Record raw frames in chunk files and transcode afterwards | Accepted |
 | [0012](0012-instanthmr-for-single-camera-3d.md) | Use InstantHMR for 3D angles from a single camera | Accepted |
+| [0014](0014-monocular-3d-models-and-files.md) | Register monocular 3D models and store their results in separate files | Proposed |
 
 Proposed decisions `ADR-001` … `ADR-008` in the
 [architecture specification](../specs/05-architecture.md#10-architecture-decision-records-adrs)

@@ -61,7 +61,7 @@ Architecture details: `05-architecture.md`.
 | ID | Requirement | Trace | Ver. | Phase |
 |---|---|---|---|---|
 | SRS-GEO-001 | Angle conventions (definition, joints, range, sign, units in degrees) shall be documented and versioned; Phase 1 angles: left/right hip flexion (image plane) and left/right knee flexion (image plane). | URS-020 | I | 1 |
-| SRS-GEO-002 | All Phase 1–2 angles shall be labelled `space = image_plane` in data and UI. | URS-021 | T, I | 1 |
+| SRS-GEO-002 | All Phase 1–2 angles shall be labelled `space = image_plane` in data and UI, except single-camera 3D estimates, which shall be labelled `monocular_estimate` and stored in separate files ([decision 0014](../decisions/0014-monocular-3d-models-and-files.md)). | URS-021 | T, I | 1 |
 | SRS-GEO-003 | An angle shall be marked invalid if any contributing keypoint is below the confidence threshold (default 0.3, provisional) or missing; invalid values shall be stored as null with a reason code. | URS-016 | T | 1 |
 | SRS-GEO-004 | Temporal smoothing (e.g. One-Euro or Butterworth, configurable) shall be applied to a copy; raw keypoints shall always be preserved. | URS-025 | T | 1 |
 | SRS-GEO-005 | Angle computation shall be verified against synthetic keypoints with known angles to within 0.01°. | URS-020 | T | 1 |

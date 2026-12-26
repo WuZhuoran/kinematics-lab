@@ -12,5 +12,5 @@
     288,
     288
   ],
-  "notes": "InstantHMR network with one kinematic fit step (decision 0012). Needs the mhr-body model. The authors state that medium-commercial was trained only on images that may be used commercially; its teacher is SAM 3D Body. SAM License terms: use, including commercial use, is allowed; pass the licence text on with the weights; acknowledge the SAM Materials in publications; no military, weapons, nuclear or espionage use, and no reverse engineering. It is not an open-source licence. Not fine-tuned on project data."
+  "notes": "InstantHMR network with one kinematic fit step (decision 0012). Needs the mhr-body model. The authors state that medium-commercial was trained only on images that allow commercial use, with Meta's SAM 3D Body annotations. SAM License terms: use, including commercial use, is allowed; pass the licence text on with the weights; acknowledge the SAM Materials in publications; no military, weapons, nuclear or espionage use, and no reverse engineering. It is not an open-source licence. Not fine-tuned on project data."
 }

@@ -285,6 +285,8 @@ scores and hints.
     derived/<camera_id>/pose2d__<model_id>.parquet
     derived/<camera_id>/angles__<model_id>.parquet
                                       (live results end in __live; they lack the skipped frames)
+    derived/<camera_id>/monocular3d__<model_id>.parquet, monocular_angles__<model_id>.parquet
+                                      (3D estimates from one camera, decision 0014)
     derived/<camera_id>/repetitions__<model_id>.json (key frames, automatic and corrected)
     derived/results__<run_id>.json    (repetitions, summaries)
     derived/comparison__<run_id>.json (reference comparison; Phase 4, proposed)
@@ -331,6 +333,8 @@ Schema version 0.1, written by `kinematics_lab/recording/manifest.py`:
 | `frames.parquet` | session_id, camera_id, frame_id | timestamp_ns, timestamp_source, device_frame_id, device_timestamp_ns, exposure_us, gain_db, drop_before (int), file_ref, byte_offset, height, width, channels, pixel_format |
 | `pose2d__*.parquet` | session_id, camera_id, frame_id, track_id, keypoint | x_px, y_px, score, model_id, inference_ms, discarded_live (bool) |
 | `angles__*.parquet` | session_id, camera_id, frame_id, track_id, angle | value_deg, valid, reason, space, convention_version, smoothed (bool) |
+| `monocular3d__*.parquet` | session_id, camera_id, frame_id, track_id, joint | timestamp_ns, x_m, y_m, z_m (camera axes: x right, y down, z forward), space, skeleton, focal_px, model_id, inference_ms |
+| `monocular_angles__*.parquet` | As `angles__*.parquet` | The same columns, with `space = monocular_estimate` and convention `angles-3d-v0.1` |
 
 ### 6.3 Model registry entry
 
