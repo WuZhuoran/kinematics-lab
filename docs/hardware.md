@@ -12,7 +12,7 @@ Status values: **Not verified**, **Verified** (link the issue) or
 | Item | Role | Exact model or version | Status | Evidence |
 | --- | --- | --- | --- | --- |
 | NVIDIA Jetson Orin Nano | AI inference and main application | Jetson Orin Nano Super Developer Kit, 8 GB (7.4 GiB usable), 6 CPU cores; fan fitted | Verified | [#10](https://github.com/WuZhuoran/kinematics-lab/issues/10) |
-| 500 GB SSD | Recordings, datasets and models | SanDisk Optimus 5100 500 GB NVMe, root file system (ext4) | Verified | [#10](https://github.com/WuZhuoran/kinematics-lab/issues/10) |
+| 500 GB SSD | Recordings, datasets and models | SanDisk Optimus 5100 500 GB NVMe, firmware 3530M0WD, PCIe Gen 3 x4, root file system (ext4); see [storage and encoding](#storage-and-encoding) | Verified, with an open defect | [#10](https://github.com/WuZhuoran/kinematics-lab/issues/10), [#11](https://github.com/WuZhuoran/kinematics-lab/issues/11), [#114](https://github.com/WuZhuoran/kinematics-lab/issues/114) |
 | Arduino Nicla Vision | First single-camera experiments | Nicla Vision ABX00051, GC2145 sensor (ID `0x21`); USB ID `2341:045f`; streams over USB ([guide](development/nicla-vision.md)) | Not verified | [#26](https://github.com/WuZhuoran/kinematics-lab/issues/26) (USB bring-up) |
 | Teledyne FLIR camera A | Front view | To record | Not verified | |
 | Teledyne FLIR camera B | Side view | To record | Not verified | |
@@ -34,6 +34,21 @@ Status values: **Not verified**, **Verified** (link the issue) or
 | PyTorch container | `nvcr.io/nvidia/pytorch:25.08-py3`: Python 3.12.3, PyTorch 2.8.0 (CUDA 13.0), NumPy 1.26.4; its TensorRT 10.13 can't build for SM 8.7, so JetPack's is mounted | Jetson Orin Nano Super, GPU available | [#10](https://github.com/WuZhuoran/kinematics-lab/issues/10) |
 | FLIR Spinnaker SDK | To record | | |
 | OpenMV IDE and Nicla firmware | Firmware OpenMV 4.3.3 (MicroPython v1.18-omv-r13, board `NICLAV-STM32H747`); OpenMV IDE not used | Jetson Orin Nano Super over USB | [#26](https://github.com/WuZhuoran/kinematics-lab/issues/26) |
+
+## Storage and encoding
+
+Measured on 2026-12-25 on the Jetson Orin Nano Super, JetPack 7.2.2, MAXN SUPER
+([#11](https://github.com/WuZhuoran/kinematics-lab/issues/11),
+[#12](https://github.com/WuZhuoran/kinematics-lab/issues/12)):
+
+| Check | Result |
+| --- | --- |
+| `kinlab` recorder, 124 MB/s for 10 min | 36,001 of 36,001 frames stored, at most 2 of 129 buffered |
+| `fio` sequential write, 1 MB blocks, capped at 524 MB/s, 10 min | 427 MB/s on average, no errors. The cap held for about 100 s (52 GB); after that the rate varied, 57 MB/s in the slowest second and 173 MB/s over the last 90 s |
+| SSD temperature during `fio` | 44 °C at the start, 59 °C at most |
+| Kernel log | 45 NVMe requests timed out between 2026-12-23 and 2026-12-25 ([#114](https://github.com/WuZhuoran/kinematics-lab/issues/114)) |
+| Hardware video encoder | None: no `/dev/v4l2-nvenc`, only the decoder `nvv4l2decoder` |
+| Software encoding | See [decision 0011](decisions/0011-raw-frames-in-chunk-files.md) |
 
 ## Camera measurements
 
