@@ -82,14 +82,16 @@ def test_frame_rates_and_latency_describe_the_last_two_seconds():
     live.discarded_frame_ids.extend([3, 4])
 
     clock.now_ns = 2 * SECOND_NS
-    running = view.performance()
+    running = dict(view.performance())
     clock.now_ns = 4 * SECOND_NS + 1
-    camera_stalled = view.performance()
+    camera_stalled = dict(view.performance())
 
-    assert running[:2] == ["capture        20.0 fps", "camera drops  7"]
-    assert camera_stalled[0] == "capture           - fps"
-    assert camera_stalled[2:4] == ["inference      10.0 fps", "skipped       2"]
-    assert camera_stalled[-1] == "latency p95    40.0 ms"
+    assert running["capture"] == "20.0 fps"
+    assert running["camera drops"] == "7"
+    assert camera_stalled["capture"] == "- fps"
+    assert camera_stalled["inference"] == "10.0 fps"
+    assert camera_stalled["skipped"] == "2"
+    assert camera_stalled["latency p95"] == "40.0 ms"
 
 
 @pytest.fixture

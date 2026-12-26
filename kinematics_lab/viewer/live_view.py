@@ -72,13 +72,13 @@ class LiveView:
         if self._live is not None:
             self._live.submit(packet)
 
-    def performance(self) -> list[str]:
-        """Describe capture and inference, one value per line."""
+    def performance(self) -> list[tuple[str, str]]:
+        """Name and value of each measure of capture and inference."""
         now_ns = self._clock()
         capture = rate_fps(_recent(self._received_ns, now_ns))
         lines = [
-            f"capture       {_number(capture)} fps",
-            f"camera drops  {self._capture_stats().dropped_frames}",
+            ("capture", f"{_number(capture)} fps"),
+            ("camera drops", str(self._capture_stats().dropped_frames)),
         ]
         if self._live is None:
             return lines
@@ -86,11 +86,11 @@ class LiveView:
         recent = self._live.latencies_ms[-len(finished) :] if finished else []
         latency = Percentiles.of(recent)
         lines += [
-            f"inference     {_number(rate_fps(finished))} fps",
-            f"skipped       {len(self._live.discarded_frame_ids)}",
-            f"pose failed   {self._live.stats.pose_failed}",
-            f"latency p50   {_number(latency.p50 if latency else None)} ms",
-            f"latency p95   {_number(latency.p95 if latency else None)} ms",
+            ("inference", f"{_number(rate_fps(finished))} fps"),
+            ("skipped", str(len(self._live.discarded_frame_ids))),
+            ("pose failed", str(self._live.stats.pose_failed)),
+            ("latency p50", f"{_number(latency.p50 if latency else None)} ms"),
+            ("latency p95", f"{_number(latency.p95 if latency else None)} ms"),
         ]
         return lines
 
@@ -123,8 +123,9 @@ class LiveView:
             draw_text(panel, "Recording without live analysis", (12, 28), 0.55)
         else:
             draw_angles(panel, analyzed.angles if analyzed is not None else [])
-        for row, line in enumerate(self.performance()):
-            draw_text(panel, line, (12, 180 + row * 24), 0.5)
+        for row, (name, value) in enumerate(self.performance()):
+            draw_text(panel, name, (12, 180 + row * 24), 0.5)
+            draw_text(panel, value, (140, 180 + row * 24), 0.5)
         return np.hstack([canvas, panel])
 
     def _shown(self) -> tuple[FramePacket, AnalyzedFrame | None] | None:
@@ -178,4 +179,4 @@ def _recent(times_ns: Sequence[int], now_ns: int) -> Sequence[int]:
 
 
 def _number(value: float | None) -> str:
-    return "    -" if value is None else f"{value:5.1f}"
+    return "-" if value is None else f"{value:.1f}"
