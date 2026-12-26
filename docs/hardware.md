@@ -14,10 +14,10 @@ Status values: **Not verified**, **Verified** (link the issue) or
 | NVIDIA Jetson Orin Nano | AI inference and main application | Jetson Orin Nano Super Developer Kit, 8 GB (7.4 GiB usable), 6 CPU cores; fan fitted | Verified | [#10](https://github.com/WuZhuoran/kinematics-lab/issues/10) |
 | 500 GB SSD | Recordings, datasets and models | SanDisk Optimus 5100 500 GB NVMe, firmware 3530M0WD, PCIe Gen 3 x4, root file system (ext4); see [storage and encoding](#storage-and-encoding) | Verified, with an open defect | [#10](https://github.com/WuZhuoran/kinematics-lab/issues/10), [#11](https://github.com/WuZhuoran/kinematics-lab/issues/11), [#114](https://github.com/WuZhuoran/kinematics-lab/issues/114) |
 | Arduino Nicla Vision | First single-camera experiments | Nicla Vision ABX00051, GC2145 sensor (ID `0x21`); USB ID `2341:045f`; streams over USB ([guide](development/nicla-vision.md)) | Not verified | [#26](https://github.com/WuZhuoran/kinematics-lab/issues/26) (USB bring-up) |
-| Teledyne FLIR camera A | Front view | To record | Not verified | |
-| Teledyne FLIR camera B | Side view | To record | Not verified | |
+| Teledyne FLIR camera A | Front view | Grasshopper3 GS3-U3-51S5M, firmware 2.25.3.00, USB 3 (5 Gbit/s); see [FLIR cameras](#flir-cameras) | Not verified | [#13](https://github.com/WuZhuoran/kinematics-lab/issues/13) (identified, pictures received); Spinnaker still to test in [#14](https://github.com/WuZhuoran/kinematics-lab/issues/14) |
+| Teledyne FLIR camera B | Side view | Same model and firmware as camera A | Not verified | [#13](https://github.com/WuZhuoran/kinematics-lab/issues/13), [#14](https://github.com/WuZhuoran/kinematics-lab/issues/14) |
 | Edmund Optics 50 mm lenses (2) | FLIR bench tests and close-ups; too narrow for a full body, see [FLIR lens coverage](#flir-lens-coverage) | TECHSPEC C Series #59-873: 50 mm, f/2 to f/22, C-mount, sensors up to 2/3" | Not verified | [#13](https://github.com/WuZhuoran/kinematics-lab/issues/13) (model read from the lenses) |
-| Full-body lenses for the FLIR cameras | Front and side views | To choose once the camera models are known ([#126](https://github.com/WuZhuoran/kinematics-lab/issues/126)) | Not verified | [#13](https://github.com/WuZhuoran/kinematics-lab/issues/13), [#15](https://github.com/WuZhuoran/kinematics-lab/issues/15) |
+| Full-body lenses for the FLIR cameras | Front and side views | To choose for a 2/3" sensor ([#126](https://github.com/WuZhuoran/kinematics-lab/issues/126)) | Not verified | [#13](https://github.com/WuZhuoran/kinematics-lab/issues/13), [#15](https://github.com/WuZhuoran/kinematics-lab/issues/15) |
 | Industrial monitor | Development and dashboard | To record | Not verified | |
 | Raspberry Pi 4 | Optional remote controller (later) | To record | Not verified | |
 | Elgato Stream Deck | Practice controls (later) | To record | Not verified | |
@@ -60,6 +60,40 @@ coverage at the working distance. Add a row per tested configuration:
 | Camera | Lens | Resolution | Measured FPS | Distance | Full body in frame | Evidence |
 | --- | --- | --- | --- | --- | --- | --- |
 
+## FLIR cameras
+
+Both cameras are the same model. From the
+[datasheet](https://www.teledynevisionsolutions.com/products/grasshopper3-usb3/?model=GS3-U3-51S5M-C&vertical=machine%20vision&segment=iis):
+
+| Property | Value |
+| --- | --- |
+| Sensor | Sony IMX250, 2/3", 2448 × 2048 pixels of 3.45 µm, global shutter |
+| Colour | Monochrome, so there is no white balance and no Bayer data |
+| Maximum rate | 75 FPS at full size |
+| Mount | C-mount |
+| Trigger inputs and outputs | 1 isolated input, 1 isolated output, 2 bidirectional (8-pin Hirose HR25) |
+| Power | 4.5 W at most, over USB or 8–24 V on the trigger connector; Teledyne recommends external power |
+
+Measured on 2026-12-25 on the Jetson Orin Nano Super, JetPack 7.2.2, MAXN SUPER
+([#13](https://github.com/WuZhuoran/kinematics-lab/issues/13)). The driver was the
+open-source Aravis 0.8.30 in a test container, not Spinnaker. Images were Mono8
+with 5 ms exposure. Runs lasted 6 to 12 s and nothing was written to the SSD.
+
+| Cameras | Image size | Rate set | Result |
+| --- | --- | --- | --- |
+| Either one | 2448 × 2048 | 75 FPS | 75 FPS, no missing frames |
+| Both | 2448 × 2048 | 30 FPS | 30 FPS each, no missing frames |
+| Both | 2448 × 2048 | 60 or 75 FPS | Only 36–38 FPS each |
+| Both | 2448 × 1024 | 75 FPS | 75 FPS each, no missing frames |
+| Both | 1216 × 2048 | 60 and 75 FPS | Rate reached on each, no missing frames |
+| Both | 2448 × 1536 | 60 FPS | Unstable: one camera stopped sending in 4 of 5 runs, and the kernel logged USB transfer errors |
+
+Both cameras together were stable up to about 376 MB/s and not at 451 MB/s,
+where either camera could stop. The cause is not known; both share one USB hub on
+the Jetson. Exposure and gain settings read back within 0.3 % on both cameras.
+With a width of 1224 pixels the requested frame rate was not applied; 1216 worked.
+Always read settings back.
+
 ## FLIR lens coverage
 
 Status: Proposed. Calculated from datasheets on 2026-12-25, not measured
@@ -86,25 +120,24 @@ less.
 ### Choosing replacement lenses
 
 The right focal length depends on the sensor. Coverage is about sensor size ×
-distance ÷ focal length. The rows below are common FLIR sensors used as
-examples; our camera models are not recorded yet. A shorter lens than the limit
-also works and leaves more margin.
+distance ÷ focal length. Our cameras have the 2/3" sensor; the other rows are for
+comparison. A shorter lens than the limit also works and leaves more margin.
 
 | Sensor format (example) | Sensor size | Longest lens for 2.4 m at 4 m, landscape | At 3 m, landscape | Example lens |
 | --- | --- | --- | --- | --- |
 | 1/2.9" (Sony IMX273) | 4.97 × 3.73 mm | 6.2 mm | 4.7 mm | 6 mm at 4 m: 2.5 m high |
 | 1/1.8" (Sony IMX265) | 7.07 × 5.30 mm | 8.8 mm | 6.6 mm | 8.5 mm at 4 m: 2.5 m high |
-| 2/3" (Sony IMX250) | 8.45 × 7.07 mm | 11.8 mm | 8.8 mm | 8.5 mm at 3 m: 2.5 m high |
+| **2/3" (Sony IMX250, our cameras)** | 8.45 × 7.07 mm | 11.8 mm | 8.8 mm | 8.5 mm at 3 m: 2.5 m high |
 
 Before ordering, check that:
 
-- the lens covers the sensor format and matches the mount. A C-mount lens needs
-  a 5 mm spacer on a CS-mount camera.
+- the lens covers a 2/3" sensor (11 mm image circle) and has a C-mount.
 - the distortion is acceptable. The Edmund 8.5 mm C Series
   ([#58-000](https://www.edmundoptics.com/p/85mm-c-series-fixed-focal-length-lens/14947/))
   lists up to 18.4 %, the 12 mm
   ([#58-001](https://www.edmundoptics.com/p/12mm-c-series-fixed-focal-length-lens/14949/))
-  2.2 %. Distortion bends image-plane angles until it is corrected.
+  2.2 %. Distortion bends image-plane angles until it is corrected. The 12 mm
+  needs at least 4.1 m of distance to see 2.4 m.
 
 ### What the 50 mm lenses are still good for
 
@@ -116,10 +149,8 @@ Before ordering, check that:
 | Full-body coverage, reference clips, camera comparison, kick blur sweep ([#15](https://github.com/WuZhuoran/kinematics-lab/issues/15), [#51](https://github.com/WuZhuoran/kinematics-lab/issues/51), [#52](https://github.com/WuZhuoran/kinematics-lab/issues/52), [#53](https://github.com/WuZhuoran/kinematics-lab/issues/53)) | No |
 | Camera calibration ([#57](https://github.com/WuZhuoran/kinematics-lab/issues/57)) | No. A calibration is only valid for the lens and focus it was made with |
 
-Connect both cameras to identify them. Phase 2 then uses one camera at a time;
-running two at once is Phase 3 and its bandwidth has not been measured. For USB
-cameras, use the Jetson's USB 3.2 Type-A ports and put one camera in each
-stacked pair, because each pair
+Use the Jetson's USB 3.2 Type-A ports and put one camera in each stacked pair,
+because each pair
 [shares 3 A](https://docs.nvidia.com/jetson/orin-nano-devkit/user-guide/latest/hardware_layout.html).
 
 ## Compatibility by release

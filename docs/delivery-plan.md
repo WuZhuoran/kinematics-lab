@@ -110,8 +110,8 @@ The [draft project plan](specs/01-project-plan.md) is the starting point.
 This plan changes it in four ways:
 
 1. **Long-lead items start in S1.** The 50 mm lenses are ruled out by
-   calculation. Replacement lenses are ordered as soon as the FLIR sensors are
-   known, before the S2 measurement. Consent forms also start in S1.
+   calculation. Both FLIR cameras have a 2/3" sensor, so replacement lenses can
+   be ordered now, before the S2 measurement. Consent forms also start in S1.
 2. **Consent enforcement lands before the demo.** The M1a demo records a real
    person, so consent checks ([#36](https://github.com/WuZhuoran/kinematics-lab/issues/36)) move from Phase 1 acceptance to S6.
 3. **Kick counting is part of M1, not M1a.** M1a shows replay with skeleton and
