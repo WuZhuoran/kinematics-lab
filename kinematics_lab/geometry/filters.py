@@ -60,25 +60,14 @@ def _alpha(cutoff_hz: float, dt_s: float) -> float:
     return 1.0 / (1.0 + tau / dt_s)
 
 
-def unwrap_degrees(values: Sequence[float | None]) -> list[float | None]:
-    """Remove 360° jumps between consecutive values, so a series stays continuous.
+def fold_hip_degrees(values: Sequence[float | None]) -> list[float | None]:
+    """Move hip flexion from (-180°, 180°] into [-90°, 270°), so high kicks stay continuous.
 
-    Each step is taken as the shortest turn between neighbours. A `None` value
-    stays `None` and starts a new run, so values on either side of a gap are not
-    linked. Results may leave (-180°, 180°], for example 181° after 179°.
+    The jump moves from ±180°, which high and axe kicks pass, to -90° of hip extension,
+    which hips don't reach. Each value is folded on its own, so one wrong frame, such as
+    a flipped facing direction, never shifts the frames after it.
 
     Args:
-        values: Angles in degrees, `None` where invalid.
+        values: Hip flexion in degrees, `None` where invalid.
     """
-    unwrapped: list[float | None] = []
-    previous: float | None = None
-    for value in values:
-        if value is None:
-            unwrapped.append(None)
-            previous = None
-            continue
-        if previous is not None:
-            value = previous + (value - previous + 180.0) % 360.0 - 180.0
-        unwrapped.append(value)
-        previous = value
-    return unwrapped
+    return [v + 360.0 if v is not None and v < -90.0 else v for v in values]
