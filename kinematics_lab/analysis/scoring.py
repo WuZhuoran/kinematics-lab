@@ -168,7 +168,7 @@ def _score(
     reason = _mismatch(reference, reference_rep, attempt, rep, mirror)
     if reason is not None:
         return RepetitionScore(number, rep.side, None, reason, 0.0, duration, {})
-    pair = _Pair(reference, reference_rep, attempt, rep)
+    pair = AlignedRepetitions(reference, reference_rep, attempt, rep)
     metrics = {
         "joint_angle_path": pair.joint_angle_path(profile.rules["joint_angle_path"]),
         "key_positions": pair.key_positions(profile.rules["key_positions"]),
@@ -212,11 +212,14 @@ def _inside(track: Track, rep: Repetition) -> np.ndarray:
     return result
 
 
-class _Pair:
+class AlignedRepetitions:
     """A reference and an attempt repetition, sampled at the same points of the movement.
 
     The reference is sampled evenly from 0 to 100 % of its time. The attempt is sampled at
     the times that lie at the same share of the same phase.
+
+    Attributes:
+        times: (N,) seconds in the reference and in the attempt, for the same points.
     """
 
     def __init__(
@@ -237,14 +240,19 @@ class _Pair:
             np.interp(reference_times, self.key_times[0], self.key_times[1]),
         )
 
+    def joint_angles(self, joint: str) -> tuple[np.ndarray, np.ndarray]:
+        """Angle of the kicking leg in the reference and the attempt, (N,) degrees each."""
+        expected, seen = (
+            track.at(track.angles[f"{joint}_{rep.side}"], times)
+            for track, rep, times in zip(self.tracks, self.reps, self.times, strict=True)
+        )
+        return expected, seen
+
     def joint_angle_path(self, rule: MetricRule) -> MetricResult:
         differences, measurements = [], []
         retraction = self.times[0] >= self.key_times[0][2]
         for joint in JOINTS:
-            expected, seen = (
-                track.at(track.angles[f"{joint}_{rep.side}"], times)
-                for track, rep, times in zip(self.tracks, self.reps, self.times, strict=True)
-            )
+            expected, seen = self.joint_angles(joint)
             difference = seen - expected
             differences.append(np.abs(difference))
             if np.isfinite(difference).any():

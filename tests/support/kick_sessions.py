@@ -20,12 +20,16 @@ def segment_command(directory: Path, view: str = "side") -> list[str]:
 
 
 def write_session(
-    directory: Path, curve: tuple[np.ndarray, np.ndarray], *, session_id: str = "s"
+    directory: Path,
+    curve: tuple[np.ndarray, np.ndarray],
+    *,
+    session_id: str = "s",
+    facing: int = 1,
 ) -> Path:
     """Store a person whose legs both follow `curve`; return the repetitions file."""
     frames = []
     for i, (hip, knee) in enumerate(zip(*curve, strict=True)):
-        person = side_view_person(hip, knee)
+        person = side_view_person(hip, knee, facing=facing)
         pose = PoseFrame(session_id, "cam", i, i * FRAME_NS, [person], "m@cpu", 1.0)
         frames.append(
             AnalyzedFrame(session_id, "cam", i, i * FRAME_NS, pose, person, compute_angles(person))

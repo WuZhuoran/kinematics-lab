@@ -12,7 +12,12 @@ _BOX = (200, 200, 200)
 _TEXT = (255, 255, 255)
 
 
-def draw_person(image: np.ndarray, person: PersonPose, min_score: float) -> None:
+def draw_person(
+    image: np.ndarray,
+    person: PersonPose,
+    min_score: float,
+    colour: tuple[int, int, int] | None = None,
+) -> None:
     """Draw one person's bones and keypoints in place.
 
     Keypoints below `min_score` are not drawn, and neither are bones that touch them.
@@ -21,16 +26,19 @@ def draw_person(image: np.ndarray, person: PersonPose, min_score: float) -> None
         image: (H, W, 3) uint8 BGR image, modified in place.
         person: Pose to draw, in the image's pixel coordinates.
         min_score: Minimum keypoint confidence to draw.
+        colour: BGR colour of the whole skeleton; by default it shows the confidence.
     """
     skeleton = SKELETONS[person.skeleton]
     points = np.round(person.keypoints_px).astype(np.int32)
     visible = person.scores >= min_score
     for a, b in skeleton.bone_indices():
         if visible[a] and visible[b]:
-            cv2.line(image, tuple(points[a]), tuple(points[b]), _CONFIDENT, 2, cv2.LINE_AA)
+            cv2.line(
+                image, tuple(points[a]), tuple(points[b]), colour or _CONFIDENT, 2, cv2.LINE_AA
+            )
     for i in np.flatnonzero(visible):
-        colour = _CONFIDENT if person.scores[i] >= 0.5 else _UNSURE
-        cv2.circle(image, tuple(points[i]), 3, colour, -1, cv2.LINE_AA)
+        point_colour = colour or (_CONFIDENT if person.scores[i] >= 0.5 else _UNSURE)
+        cv2.circle(image, tuple(points[i]), 3, point_colour, -1, cv2.LINE_AA)
 
 
 def draw_pose_frame(
