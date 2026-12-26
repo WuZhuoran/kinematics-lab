@@ -9,6 +9,7 @@ import logging
 import shutil
 import time
 from pathlib import Path
+from threading import Lock
 
 import numpy as np
 
@@ -47,6 +48,7 @@ class YoloPoseBackend:
         self.manifest = manifest
         self._device = device
         self._min_person_score = min_person_score
+        self._lock = Lock()
         path = verify_weights(manifest, weights_dir)
         if tensorrt:
             if not device.startswith("cuda"):
@@ -78,9 +80,10 @@ class YoloPoseBackend:
         """Estimate poses in one BGR frame."""
         if frame.pixel_format != "BGR8":
             raise ValueError(f"YOLO-pose needs BGR8 frames, got {frame.pixel_format}")
-        start = time.perf_counter()
-        persons = self._predict(frame.image)
-        inference_ms = (time.perf_counter() - start) * 1000
+        with self._lock:
+            start = time.perf_counter()
+            persons = self._predict(frame.image)
+            inference_ms = (time.perf_counter() - start) * 1000
         return PoseFrame(
             session_id=frame.session_id,
             camera_id=frame.camera_id,

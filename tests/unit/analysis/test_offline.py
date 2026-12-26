@@ -1,4 +1,6 @@
-from kinematics_lab.analysis.offline import OfflineRunStats, analyze_offline
+import threading
+
+from kinematics_lab.analysis.offline import MAX_FRAMES_AHEAD, OfflineRunStats, analyze_offline
 from kinematics_lab.capture.base import CameraSettings, FramePacket, opened
 from kinematics_lab.pose.base import PoseFrame
 from kinematics_lab.tracking.subject_selector import SubjectSelector
@@ -45,3 +47,34 @@ def test_inference_error_marks_the_frame_pose_failed_and_the_run_continues() -> 
     assert len(frames) == 10
     assert stats.pose_failed == 2
     assert frames[3].angles == []
+
+
+def test_two_frames_are_in_inference_at_once_and_results_stay_in_frame_order() -> None:
+    second_frame_started = threading.Event()
+
+    class FirstFrameFinishesLast(FakePoseEstimator):
+        def infer(self, frame: FramePacket) -> PoseFrame:
+            if frame.frame_id == 0:
+                assert second_frame_started.wait(timeout=10)
+            second_frame_started.set()
+            return super().infer(frame)
+
+    frames, stats = run(FakeCameraSource(range(12)), FirstFrameFinishesLast())
+
+    assert stats.pose_failed == 0
+    assert [f.frame_id for f in frames] == list(range(12))
+    assert [f.subject.keypoints_px[0, 0] for f in frames] == list(range(12))
+
+
+def test_only_a_few_frames_are_read_ahead_of_the_results() -> None:
+    source = FakeCameraSource(range(100))
+    with opened(source, CameraSettings()):
+        results = analyze_offline(
+            source, FakePoseEstimator(), SubjectSelector((8, 6)), OfflineRunStats()
+        )
+        next(results)
+
+        read_so_far = source.stats().frames
+        results.close()
+
+    assert read_so_far == MAX_FRAMES_AHEAD

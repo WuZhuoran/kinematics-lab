@@ -6,7 +6,9 @@ frame `pose_failed`, is logged and counted, and the run continues.
 
 import logging
 import time
-from collections.abc import Iterator
+from collections import deque
+from collections.abc import Callable, Iterator
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
 
 from kinematics_lab.capture.base import CameraSource, FramePacket, iter_frames
@@ -15,6 +17,11 @@ from kinematics_lab.pose.base import PersonPose, PoseEstimator, PoseFrame
 from kinematics_lab.tracking.subject_selector import SubjectSelector
 
 logger = logging.getLogger(__name__)
+
+INFERENCE_THREADS = 2
+"""One for the person detector and one for the pose model of a top-down backend."""
+MAX_FRAMES_AHEAD = 4
+"""Decoded frames in memory: two in inference and two so that no thread waits."""
 
 
 @dataclass
@@ -69,9 +76,19 @@ def analyze_frame(
     min_score: float,
 ) -> AnalyzedFrame:
     """Run one frame through pose, subject selection and angles, and count it in `stats`."""
+    return _analyze(frame, lambda: estimator.infer(frame), selector, stats, min_score)
+
+
+def _analyze(
+    frame: FramePacket,
+    pose_result: Callable[[], PoseFrame],
+    selector: SubjectSelector,
+    stats: OfflineRunStats,
+    min_score: float,
+) -> AnalyzedFrame:
     stats.frames += 1
     try:
-        pose: PoseFrame | None = estimator.infer(frame)
+        pose: PoseFrame | None = pose_result()
     except Exception:
         logger.exception("camera_id=%s frame_id=%d: pose_failed", frame.camera_id, frame.frame_id)
         stats.pose_failed += 1
@@ -106,6 +123,9 @@ def analyze_offline(
 ) -> Iterator[AnalyzedFrame]:
     """Yield one `AnalyzedFrame` per frame of an open source, in frame order.
 
+    Decoding, person detection and pose estimation overlap, so they run on different
+    frames at the same time. Subject selection and angles follow in frame order.
+
     Args:
         source: An open, finite source such as `VideoFileSource`.
         estimator: Pose backend.
@@ -114,7 +134,18 @@ def analyze_offline(
         min_score: Keypoint confidence threshold for angles.
     """
     start = time.perf_counter()
-    for frame in iter_frames(source):
-        analyzed = analyze_frame(frame, estimator, selector, stats, min_score)
+    ahead: deque[tuple[FramePacket, Future[PoseFrame]]] = deque()
+
+    def finish_oldest() -> AnalyzedFrame:
+        frame, pose = ahead.popleft()
+        analyzed = _analyze(frame, pose.result, selector, stats, min_score)
         stats.wall_s = time.perf_counter() - start
-        yield analyzed
+        return analyzed
+
+    with ThreadPoolExecutor(INFERENCE_THREADS, "kinlab-inference") as executor:
+        for frame in iter_frames(source):
+            ahead.append((frame, executor.submit(estimator.infer, frame)))
+            if len(ahead) == MAX_FRAMES_AHEAD:
+                yield finish_oldest()
+        while ahead:
+            yield finish_oldest()
