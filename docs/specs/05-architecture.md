@@ -277,6 +277,7 @@ scores and hints.
   registry/models.json                (model registry)
   consent/consent_register.csv        (data steward only, §6.4)
   consent/deletions.jsonl             (audit log of deleted sessions)
+  calibrations/<calibration_id>.json  (camera intrinsics from `kinlab calibrate`)
   sessions/<session_id>/
     manifest.json
     raw/<camera_id>/chunk-000000.raw  (uncompressed frames, decision 0011)

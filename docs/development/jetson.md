@@ -91,7 +91,8 @@ runs on the host, not in the container. If an Arduino Nicla Vision is plugged
 in, the script also passes its USB serial port into the container; the
 [Nicla Vision guide](nicla-vision.md) explains how to stream from it.
 
-To store what a camera delivers, see [Record a session](recording.md).
+To store what a camera delivers, see [Record a session](recording.md). To measure its focal
+length and distortion, see [Calibrate a camera](calibration.md).
 
 ## Power and cooling
 
