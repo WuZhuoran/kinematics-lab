@@ -85,15 +85,20 @@ driver ran in a test container. Images were Mono8 with 5 ms exposure. Runs laste
 | Both | 2448 × 2048 | 30 FPS | 30 FPS each | 30 FPS each |
 | Both | 2448 × 2048 | 60 FPS | Only 30 FPS each | Only 36 FPS each |
 | Both | 2448 × 1024 | 75 FPS | 75 FPS each | 75 FPS each |
+| Both | 1224 × 1024 (`Mode1`, full view) | 60 and 120 FPS | Rate reached on each | Not tested |
 | Both | 1216 × 2048 | 60 and 75 FPS | Not tested | Rate reached on each |
-| Both | 2448 × 1536 | 60 FPS | 58–60 FPS each, 4 of 4 runs complete | Unstable: one camera stopped sending in 8 of 9 runs |
+| Both | 2448 × 1536 | 60 FPS | 57–60 FPS each; about 5 % of one camera's frames lost | Unstable: one camera stopped sending in 8 of 9 runs |
 
-No frame IDs were missing in any completed run.
+**The frame ID doesn't show lost frames.** Neither the SDK's ID nor the camera's counter
+had a gap when frames were lost; only the camera's timestamps did. With Spinnaker the
+timestamps confirm no losses for one camera at 60 FPS and for both at 2448 × 2048 and
+30 FPS, 2448 × 1024 and 75 FPS, and 1224 × 1024 and 120 FPS. The other runs were judged
+by frame rate only.
 
 - **Use Spinnaker for two cameras.** It kept both running at 451 MB/s, where Aravis
   lost one and the kernel logged USB transfer errors. Raising the USB buffer limit
   from 16 to 1000 MB did not help Aravis.
-- **Two cameras can't reach 60 FPS at full size.** Use 2448 × 1536 or less.
+- **Two cameras can't reach 60 FPS at full size.** Use 1224 × 1024 or 2448 × 1024.
 - **Identify cameras by serial number.** The two drivers list them in opposite order.
 - **Read settings back.** Exposure and gain read back within 0.3 %. In Aravis, a
   width of 1224 pixels left the frame rate unchanged; 1216 worked.
