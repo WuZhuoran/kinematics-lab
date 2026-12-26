@@ -14,10 +14,10 @@ Status values: **Not verified**, **Verified** (link the issue) or
 | NVIDIA Jetson Orin Nano | AI inference and main application | Jetson Orin Nano Super Developer Kit, 8 GB (7.4 GiB usable), 6 CPU cores; fan fitted | Verified | [#10](https://github.com/WuZhuoran/kinematics-lab/issues/10) |
 | 500 GB SSD | Recordings, datasets and models | SanDisk Optimus 5100 500 GB NVMe, firmware 3530M0WD, PCIe Gen 3 x4, root file system (ext4); see [storage and encoding](#storage-and-encoding) | Verified, with an open defect | [#10](https://github.com/WuZhuoran/kinematics-lab/issues/10), [#11](https://github.com/WuZhuoran/kinematics-lab/issues/11), [#114](https://github.com/WuZhuoran/kinematics-lab/issues/114) |
 | Arduino Nicla Vision | First single-camera experiments | Nicla Vision ABX00051, GC2145 sensor (ID `0x21`); USB ID `2341:045f`; streams over USB ([guide](development/nicla-vision.md)) | Not verified | [#26](https://github.com/WuZhuoran/kinematics-lab/issues/26) (USB bring-up) |
-| Teledyne FLIR camera A | Front view | Grasshopper3 GS3-U3-51S5M, firmware 2.25.3.00, USB 3 (5 Gbit/s); see [FLIR cameras](#flir-cameras) | Not verified | [#13](https://github.com/WuZhuoran/kinematics-lab/issues/13) (identified, pictures received); Spinnaker still to test in [#14](https://github.com/WuZhuoran/kinematics-lab/issues/14) |
-| Teledyne FLIR camera B | Side view | Same model and firmware as camera A | Not verified | [#13](https://github.com/WuZhuoran/kinematics-lab/issues/13), [#14](https://github.com/WuZhuoran/kinematics-lab/issues/14) |
+| Teledyne FLIR camera A | Front view | Grasshopper3 GS3-U3-51S5M, firmware 2.25.3.00, USB 3 (5 Gbit/s); see [FLIR cameras](#flir-cameras) | Verified in runs of up to 12 s | [#13](https://github.com/WuZhuoran/kinematics-lab/issues/13), [#14](https://github.com/WuZhuoran/kinematics-lab/issues/14) |
+| Teledyne FLIR camera B | Side view | Same model and firmware as camera A | Verified in runs of up to 12 s | [#13](https://github.com/WuZhuoran/kinematics-lab/issues/13), [#14](https://github.com/WuZhuoran/kinematics-lab/issues/14) |
 | Edmund Optics 50 mm lenses (2) | FLIR bench tests and close-ups; too narrow for a full body, see [FLIR lens coverage](#flir-lens-coverage) | TECHSPEC C Series #59-873: 50 mm, f/2 to f/22, C-mount, sensors up to 2/3" | Not verified | [#13](https://github.com/WuZhuoran/kinematics-lab/issues/13) (model read from the lenses) |
-| Full-body lenses for the FLIR cameras | Front and side views | To choose for a 2/3" sensor ([#126](https://github.com/WuZhuoran/kinematics-lab/issues/126)) | Not verified | [#13](https://github.com/WuZhuoran/kinematics-lab/issues/13), [#15](https://github.com/WuZhuoran/kinematics-lab/issues/15) |
+| Full-body lenses for the FLIR cameras | Front and side views | None; no purchase planned for now ([#126](https://github.com/WuZhuoran/kinematics-lab/issues/126)) | Not verified | [#13](https://github.com/WuZhuoran/kinematics-lab/issues/13), [#15](https://github.com/WuZhuoran/kinematics-lab/issues/15) |
 | Industrial monitor | Development and dashboard | To record | Not verified | |
 | Raspberry Pi 4 | Optional remote controller (later) | To record | Not verified | |
 | Elgato Stream Deck | Practice controls (later) | To record | Not verified | |
@@ -33,7 +33,7 @@ Status values: **Not verified**, **Verified** (link the issue) or
 | TensorRT | 11.4.1 (host, with Python 3.12 bindings); 10.13.2 in the PyTorch container | Jetson Orin Nano Super | [#10](https://github.com/WuZhuoran/kinematics-lab/issues/10) |
 | Docker and NVIDIA container runtime | Docker 29.10.2, nvidia-container-toolkit 1.19.1, default runtime `nvidia` | Jetson Orin Nano Super | [#10](https://github.com/WuZhuoran/kinematics-lab/issues/10) |
 | PyTorch container | `nvcr.io/nvidia/pytorch:25.08-py3`: Python 3.12.3, PyTorch 2.8.0 (CUDA 13.0), NumPy 1.26.4; its TensorRT 10.13 can't build for SM 8.7, so JetPack's is mounted | Jetson Orin Nano Super, GPU available | [#10](https://github.com/WuZhuoran/kinematics-lab/issues/10) |
-| FLIR Spinnaker SDK | To record | | |
+| FLIR Spinnaker SDK | 4.4.0.246 for Ubuntu 24.04 ARM64, with PySpin 4.4.0.246 for Python 3.12; USB buffer limit (`usbfs_memory_mb`) 1000 MB | Both GS3-U3-51S5M cameras; PySpin also imports and captures in the project container with NumPy 1.26.4, although it asks for NumPy 2 | [#14](https://github.com/WuZhuoran/kinematics-lab/issues/14) |
 | OpenMV IDE and Nicla firmware | Firmware OpenMV 4.3.3 (MicroPython v1.18-omv-r13, board `NICLAV-STM32H747`); OpenMV IDE not used | Jetson Orin Nano Super over USB | [#26](https://github.com/WuZhuoran/kinematics-lab/issues/26) |
 
 ## Storage and encoding
@@ -75,24 +75,30 @@ Both cameras are the same model. From the
 | Power | 4.5 W at most, over USB or 8–24 V on the trigger connector; Teledyne recommends external power |
 
 Measured on 2026-12-25 on the Jetson Orin Nano Super, JetPack 7.2.2, MAXN SUPER
-([#13](https://github.com/WuZhuoran/kinematics-lab/issues/13)). The driver was the
-open-source Aravis 0.8.30 in a test container, not Spinnaker. Images were Mono8
-with 5 ms exposure. Runs lasted 6 to 12 s and nothing was written to the SSD.
+([#13](https://github.com/WuZhuoran/kinematics-lab/issues/13), [#14](https://github.com/WuZhuoran/kinematics-lab/issues/14)). Each
+driver ran in a test container. Images were Mono8 with 5 ms exposure. Runs lasted
+6 to 12 s and nothing was written to the SSD.
 
-| Cameras | Image size | Rate set | Result |
-| --- | --- | --- | --- |
-| Either one | 2448 × 2048 | 75 FPS | 75 FPS, no missing frames |
-| Both | 2448 × 2048 | 30 FPS | 30 FPS each, no missing frames |
-| Both | 2448 × 2048 | 60 or 75 FPS | Only 36–38 FPS each |
-| Both | 2448 × 1024 | 75 FPS | 75 FPS each, no missing frames |
-| Both | 1216 × 2048 | 60 and 75 FPS | Rate reached on each, no missing frames |
-| Both | 2448 × 1536 | 60 FPS | Unstable: one camera stopped sending in 4 of 5 runs, and the kernel logged USB transfer errors |
+| Cameras | Image size | Rate set | Spinnaker 4.4.0.246 | Aravis 0.8.30 |
+| --- | --- | --- | --- | --- |
+| Either one | 2448 × 2048 | 75 FPS | 75 FPS | 75 FPS |
+| Both | 2448 × 2048 | 30 FPS | 30 FPS each | 30 FPS each |
+| Both | 2448 × 2048 | 60 FPS | Only 30 FPS each | Only 36 FPS each |
+| Both | 2448 × 1024 | 75 FPS | 75 FPS each | 75 FPS each |
+| Both | 1216 × 2048 | 60 and 75 FPS | Not tested | Rate reached on each |
+| Both | 2448 × 1536 | 60 FPS | 58–60 FPS each, 4 of 4 runs complete | Unstable: one camera stopped sending in 8 of 9 runs |
 
-Both cameras together were stable up to about 376 MB/s and not at 451 MB/s,
-where either camera could stop. The cause is not known; both share one USB hub on
-the Jetson. Exposure and gain settings read back within 0.3 % on both cameras.
-With a width of 1224 pixels the requested frame rate was not applied; 1216 worked.
-Always read settings back.
+No frame IDs were missing in any completed run.
+
+- **Use Spinnaker for two cameras.** It kept both running at 451 MB/s, where Aravis
+  lost one and the kernel logged USB transfer errors. Raising the USB buffer limit
+  from 16 to 1000 MB did not help Aravis.
+- **Two cameras can't reach 60 FPS at full size.** Use 2448 × 1536 or less.
+- **Identify cameras by serial number.** The two drivers list them in opposite order.
+- **Read settings back.** Exposure and gain read back within 0.3 %. In Aravis, a
+  width of 1224 pixels left the frame rate unchanged; 1216 worked.
+- **Triggering:** 20 software triggers gave 20 frames on each camera. A wired
+  trigger is not tested ([#47](https://github.com/WuZhuoran/kinematics-lab/issues/47)).
 
 ## FLIR lens coverage
 
@@ -118,6 +124,8 @@ so no sensor can see 2.4 m from closer than about 10.9 m. Smaller sensors see
 less.
 
 ### Choosing replacement lenses
+
+No purchase is planned for now ([#126](https://github.com/WuZhuoran/kinematics-lab/issues/126)). This section is for when one is.
 
 The right focal length depends on the sensor. Coverage is about sensor size ×
 distance ÷ focal length. Our cameras have the 2/3" sensor; the other rows are for
