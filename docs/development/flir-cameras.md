@@ -1,8 +1,10 @@
 # Record from the FLIR cameras
 
-Status: Proposed. The commands are being checked on the Jetson Orin Nano Super
-with two Grasshopper3 GS3-U3-51S5M cameras
-([#45](https://github.com/WuZhuoran/kinematics-lab/issues/45)).
+Status: Verified on the Jetson Orin Nano Super, JetPack 7.2.2, with two
+Grasshopper3 GS3-U3-51S5M cameras, 2026-12-26
+([#45](https://github.com/WuZhuoran/kinematics-lab/issues/45)): settings, one minute at
+60 FPS without losses, and reconnecting after a camera restart. Unplugging the cable
+and recording a person with `kinlab record` are not checked yet.
 
 One FLIR camera is recorded at a time. The cameras are monochrome. The
 [design](../specs/11-flir-camera-source.md) explains how the source works, and the
@@ -58,6 +60,9 @@ One FLIR camera is recorded at a time. The cameras are monochrome. The
      --data-root /data --consent-id C-0007 --label front_kick --exposure-us 2000
    ```
 
+The `flir` command shares the Jetson's network with the container. Without that, a
+camera that was unplugged isn't found again.
+
 ## Settings
 
 | Option | Default | Values |
@@ -76,5 +81,6 @@ The default needs 75 MB/s, or 45 GB for 10 minutes.
 | `No FLIR camera found on USB` | Check the cable and that `lsusb` lists `1e10:3300` |
 | `no FLIR camera found; check the USB cable and permissions` | Run step 1, then plug the camera in again |
 | `several FLIR cameras found` | Add `--serial` with one of the listed numbers |
+| The log says `reconnecting` | The camera was lost. It is opened again up to five times, and the missed frames count as `dropped` |
 | `dropped` is above 0 | The camera, USB or the reader fell behind. Lower `--fps` or use `1224x1024` |
 | The picture is dark or noisy | Add light, open the aperture, or use a longer exposure |
