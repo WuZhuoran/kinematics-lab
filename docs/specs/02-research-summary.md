@@ -82,7 +82,7 @@ plan for a third camera because two views give no redundancy when a leg occludes
 | Nicla Vision | GC2145 2 MP colour **rolling shutter**, 80° DFOV, 2.2 mm lens; MicroPython via OpenMV IDE; 2.4 GHz Wi-Fi only | Pipeline bring-up only; expect skew on fast kicks |
 | Spinnaker / PySpin | ARM64 Linux supported; PySpin ARM64 for Ubuntu 22.04 + Python 3.10 | Project uses Python 3.14 ([decision 0006](../decisions/0006-use-python-3-14.md)): verify a matching PySpin wheel in Phase 0 |
 | Storage | Uncompressed 1080p RGB @ 30 fps ≈ 187 MB/s ≈ 112 GB per 10 min (calculation) | Prefer raw Bayer 8-bit (≈62 MB/s @ 30 fps, 1080p) or lossless compression |
-| Lens FOV | Coverage ≈ sensor dimension × distance / focal length. 50 mm on 1″ (12.8 × 9.6 mm) at 3 m ≈ 0.77 × 0.58 m | Need ≈ 11 mm (2/3″) or ≈ 16 mm (1″) for 2.4 m vertical coverage at 4 m |
+| Lens FOV | Coverage ≈ sensor dimension × distance / focal length. 50 mm on 1″ (12.8 × 9.6 mm) at 3 m ≈ 0.77 × 0.58 m. Our 50 mm lenses (Edmund #59-873) only cover 2/3″: ≈ 0.52 × 0.39 m at 3 m | Need ≈ 11 mm (2/3″) or ≈ 16 mm (1″) for 2.4 m vertical coverage at 4 m; see [lens coverage](../hardware.md#flir-lens-coverage) |
 
 ## 7. Coaching, quality assessment and datasets
 
