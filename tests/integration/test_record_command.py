@@ -103,6 +103,37 @@ def test_a_flir_session_is_stored_in_its_own_format_with_the_applied_settings(
     assert RawFrameReader(session / "raw" / "flir-111").read(4).image.shape == (1024, 1224)
 
 
+def test_a_saved_flir_profile_is_applied_and_named_in_the_next_session(tmp_path, monkeypatch):
+    write_register(tmp_path)
+    camera = FakeFlir(script=[Shot(i * 1000 / 60) for i in range(5)])
+    monkeypatch.setitem(sys.modules, "PySpin", FakePySpin(camera))
+    monkeypatch.setattr(cli, "transcode", lambda *_: 5)
+    profile = tmp_path / "camera-profiles" / "side_v1.yaml"
+
+    settings = ["--exposure-us", "2000", "--fps", "50"]
+    checked = cli.main(["flir", *settings, "--seconds", "0", "--save-profile", str(profile)])
+    recorded = cli.main(
+        [
+            *("record", "--camera", "flir", "--profile", str(profile)),
+            *("--data-root", str(tmp_path), "--consent-id", "C-0007"),
+            *("--label", "front_kick", "--seconds", "1"),
+        ]
+    )
+
+    assert (checked, recorded) == (0, 0)
+    [session] = (tmp_path / "sessions").iterdir()
+    [record_] = SessionManifest.load(session / "manifest.json").cameras
+    assert record_.settings_profile == "side_v1"
+    assert record_.frame_rate == 50
+    assert record_.applied_settings["exposure_us"] == 2000
+    assert record_.applied_settings["gain_auto"] == "Continuous"
+
+
+def test_a_profile_excludes_single_settings(tmp_path):
+    with pytest.raises(SystemExit, match="either --profile"):
+        cli.main(["flir", "--profile", str(tmp_path / "side.yaml"), "--fps", "30"])
+
+
 def test_live_analysis_needs_consent_for_analysis(tmp_path, video, fake_model, capsys):
     write_register(tmp_path, uses="recording")
 

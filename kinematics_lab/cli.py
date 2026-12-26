@@ -46,6 +46,12 @@ from kinematics_lab.capture.nicla_source import (
 )
 from kinematics_lab.capture.session_source import RecordedSessionSource, find_camera
 from kinematics_lab.capture.spinnaker_source import VIDEO_MODES, SpinnakerSource
+from kinematics_lab.config.camera_profile import (
+    CameraProfile,
+    ProfileError,
+    load_profile,
+    save_profile,
+)
 from kinematics_lab.geometry.angles import ANGLE_NAMES, CONVENTION_VERSION
 from kinematics_lab.monitoring.performance import PerformanceReport
 from kinematics_lab.pose.loader import create_estimator
@@ -128,6 +134,9 @@ def build_parser() -> argparse.ArgumentParser:
         "--seconds", type=float, default=10.0, help="how long to stream; Ctrl+C stops early"
     )
     flir.add_argument("--snapshot", type=Path, help="save the last frame to this image file")
+    flir.add_argument(
+        "--save-profile", type=Path, help="write the applied settings to this YAML file"
+    )
     flir.set_defaults(handler=run_flir)
 
     record = commands.add_parser(
@@ -376,6 +385,23 @@ def add_flir_arguments(parser: argparse.ArgumentParser) -> None:
         "--exposure-us", type=float, help="FLIR exposure in microseconds (default: automatic)"
     )
     parser.add_argument("--gain-db", type=float, help="FLIR gain in decibels (default: automatic)")
+    parser.add_argument(
+        "--profile",
+        type=Path,
+        help="YAML file with FLIR settings, instead of --size, --fps, --exposure-us and --gain-db",
+    )
+
+
+def camera_profile(args: argparse.Namespace) -> CameraProfile | None:
+    """The profile named on the command line, which excludes single settings."""
+    if args.profile is None:
+        return None
+    if camera_settings(args) != CameraSettings():
+        raise SystemExit("give either --profile, or --size, --fps, --exposure-us and --gain-db")
+    try:
+        return load_profile(args.profile)
+    except ProfileError as error:
+        raise SystemExit(str(error)) from error
 
 
 def camera_settings(args: argparse.Namespace) -> CameraSettings:
@@ -493,13 +519,20 @@ def run_nicla(args: argparse.Namespace) -> int:
 
 def run_flir(args: argparse.Namespace) -> int:
     """Stream from a FLIR camera and print its settings, frame rate, intervals and drops."""
+    if args.save_profile is not None and args.save_profile.exists():
+        raise SystemExit(f"{args.save_profile} exists; choose a new name, e.g. with a version")
     source = SpinnakerSource(args.serial, camera_id=args.camera_id, session_id=args.session_id)
-    with opened(source, camera_settings(args)) as info:
+    profile = camera_profile(args)
+    settings = camera_settings(args) if profile is None else profile.settings
+    with opened(source, settings) as info:
         applied = info.applied_settings
         print(
             f"{info.model} {applied['serial']}: {info.width}x{info.height} {info.pixel_format}, "
             f"{info.frame_rate:.1f} fps, firmware {applied['firmware']}, {applied['driver']}"
         )
+        if args.save_profile is not None:
+            save_profile(args.save_profile, info)
+            print(f"wrote {args.save_profile}")
         report_stream(source, args.seconds, args.snapshot, unusable="incomplete")
     return 0
 
@@ -546,6 +579,9 @@ def report_stream(
 
 def run_record(args: argparse.Namespace) -> int:
     """Record a session, make its MP4 and print what was stored."""
+    if args.profile is not None and args.camera != "flir":
+        raise SystemExit("--profile is for --camera flir")
+    profile = camera_profile(args)
     movement = Movement(args.discipline, args.label, args.planned_reps)
     session_id = new_session_id(movement, datetime.now(UTC))
     plan = SessionPlan(
@@ -556,8 +592,11 @@ def run_record(args: argparse.Namespace) -> int:
         args.seconds,
         camera_distance_m=args.camera_distance_m,
         camera_height_m=args.camera_height_m,
+        settings_profile=profile.name if profile is not None else None,
     )
     source, settings = create_source(args, session_id)
+    if profile is not None:
+        settings = profile.settings
     live = create_live_analysis(args) if args.model is not None else None
     stop = threading.Event()
     for signal_number in (signal.SIGINT, signal.SIGTERM):

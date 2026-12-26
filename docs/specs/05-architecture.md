@@ -126,20 +126,22 @@ class CameraSource(Protocol):
 
 ### 5.3 `CameraSettings` profile (YAML)
 
+For the FLIR cameras, in `kinematics_lab/config/camera_profile.py`
+([guide](../development/flir-cameras.md#reuse-settings)). Unknown keys are refused.
+
 ```yaml
-profile: flir_front_dojang_v1
-camera_model: "TBD (Phase 0)"
-pixel_format: BayerRG8
-width: 1440
-height: 1080
-offset_x: 0
-offset_y: 0
-acquisition_frame_rate: 60.0     # provisional
-exposure_us: 1500                # short exposure to limit motion blur (provisional)
-gain_db: 6.0
-white_balance: {mode: off, red: 1.45, blue: 1.80}
-trigger: {mode: off, source: Line0, activation: RisingEdge}   # Phase 3 ready
+profile: side_v1
+camera: flir
+pixel_format: Mono8
+width: 1224
+height: 1024
+frame_rate: 60.0
+exposure_us: 2000.0     # or auto
+gain_db: 12.0           # or auto
 ```
+
+There is no white balance, because the cameras are monochrome. Trigger settings follow with
+[#47](https://github.com/WuZhuoran/kinematics-lab/issues/47).
 
 ### 5.4 `PoseEstimator` and `PoseFrame`
 

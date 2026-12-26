@@ -17,6 +17,7 @@ import pytest
 
 from kinematics_lab.capture.base import CameraSettings, CaptureError, iter_frames, opened
 from kinematics_lab.capture.spinnaker_source import SpinnakerSource, load_pyspin
+from kinematics_lab.config.camera_profile import load_profile, save_profile
 from kinematics_lab.recording.recorder import Recorder
 from kinematics_lab.recording.transcode import transcode
 from tests.support.conformance import assert_camera_source_conforms
@@ -68,6 +69,27 @@ def test_settings_are_read_back_within_the_steps_of_the_camera(
     assert info.applied_settings["gain_db"] == pytest.approx(gain_db, abs=0.1)
     assert frame.exposure_us == pytest.approx(exposure_us, rel=0.01)
     assert frame.image.shape == (height, width)
+
+
+def test_a_saved_profile_reproduces_the_applied_settings(serial: str, tmp_path: Path) -> None:
+    path = tmp_path / "profile.yaml"
+    requested = CameraSettings(1224, 1024, 59.0, "Mono8", 1503.0, 7.3)
+    with opened(SpinnakerSource(serial, session_id="hardware-test"), requested) as first:
+        save_profile(path, first)
+    with opened(SpinnakerSource(serial, session_id="hardware-test"), CameraSettings()):
+        pass  # leaves other settings in the camera
+
+    settings = load_profile(path).settings
+    with opened(SpinnakerSource(serial, session_id="hardware-test"), settings) as second:
+        pass
+
+    assert second.frame_rate == pytest.approx(first.frame_rate, rel=0.001)
+    for name in ("exposure_us", "gain_db"):
+        applied = [info.applied_settings[name] for info in (first, second)]
+        print(f"{name}: applied {applied[0]}, after reloading {applied[1]}")
+        assert applied[1] == pytest.approx(applied[0], rel=0.002)
+    same = ("exposure_auto", "gain_auto", "video_mode", "trigger_mode")
+    assert all(first.applied_settings[n] == second.applied_settings[n] for n in same)
 
 
 def test_one_minute_at_60_fps_loses_no_frame(serial: str) -> None:

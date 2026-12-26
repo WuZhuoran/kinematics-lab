@@ -74,6 +74,36 @@ camera that was unplugged isn't found again.
 
 The default needs 75 MB/s, or 45 GB for 10 minutes.
 
+## Reuse settings
+
+Once a camera is set up well, save what it applied, and use the file for the next sessions:
+
+```sh
+scripts/jetson/kinlab-docker.sh flir kinlab flir --serial <number> --seconds 5 \
+  --exposure-us 2000 --gain-db 12 --save-profile /data/camera-profiles/side_v1.yaml
+scripts/jetson/kinlab-docker.sh flir kinlab record --camera flir --serial <number> \
+  --profile /data/camera-profiles/side_v1.yaml \
+  --data-root /data --consent-id C-0007 --label front_kick
+```
+
+The file can also be written or changed by hand:
+
+```yaml
+profile: side_v1        # name stored in the session manifest
+camera: flir
+pixel_format: Mono8
+width: 1224
+height: 1024
+frame_rate: 60.0
+exposure_us: 2000.0     # or auto
+gain_db: 12.0           # or auto
+```
+
+The session manifest stores the profile's name in `settings_profile` and the values that the
+camera really applied in `applied_settings`. `--save-profile` never overwrites a file, because
+earlier sessions refer to it by name. Use a new version instead. A profile doesn't hold the serial
+number, so both cameras can use it.
+
 ## Troubleshooting
 
 | Problem | Solution |
