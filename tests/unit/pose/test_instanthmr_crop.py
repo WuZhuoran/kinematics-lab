@@ -34,6 +34,16 @@ def test_cutting_out_scales_the_crop_and_fills_the_outside_with_black():
     assert (cut[144, :, 0] > 125).sum() == pytest.approx(288 * 20 / crop.width, abs=1)
 
 
+def test_a_mono_image_gives_the_same_crop_as_its_grey_colour_image():
+    mono = np.random.default_rng(1).integers(0, 256, (100, 100), dtype=np.uint8)
+    crop = crop_square((20.0, 10.0, 70.0, 90.0), (100, 100), focal_px=100.0, crop_scale=0.9)
+
+    from_mono = cut_out(mono, crop, (288, 288))
+    from_colour = cut_out(np.stack([mono] * 3, axis=-1), crop, (288, 288))
+
+    assert np.array_equal(from_mono, from_colour)
+
+
 def test_the_70_joints_are_in_the_order_of_the_model():
     assert len(MHR70.keypoints) == len(set(MHR70.keypoints)) == 70
     positions = {"left_hip": 9, "right_ankle": 14, "right_heel": 20, "right_wrist": 41}

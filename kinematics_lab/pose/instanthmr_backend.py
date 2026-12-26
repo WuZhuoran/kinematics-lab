@@ -178,9 +178,9 @@ class InstantHmrBackend:
             self._joints(blank, (200.0, 100.0, 400.0, 450.0), 800.0)
 
     def estimate(self, frame: FramePacket, person: PersonPose) -> MonocularPose:
-        """Estimate the 3D joints of `person`, who was detected in this BGR frame."""
-        if frame.pixel_format != "BGR8":
-            raise ValueError(f"InstantHMR needs BGR8 frames, got {frame.pixel_format}")
+        """Estimate the 3D joints of `person`, who was detected in this BGR or mono frame."""
+        if frame.pixel_format not in ("BGR8", "Mono8"):
+            raise ValueError(f"InstantHMR needs BGR8 or Mono8 frames, got {frame.pixel_format}")
         start = time.perf_counter()
         height, width = frame.image.shape[:2]
         focal_px = self.focal_px or DEFAULT_FOCAL_DIAGONALS * math.hypot(width, height)
@@ -217,7 +217,10 @@ class InstantHmrBackend:
 
 
 def cut_out(image: np.ndarray, crop: CropSquare, size: tuple[int, int]) -> np.ndarray:
-    """Return the crop resized to `size` (width, height); outside the image it is black."""
+    """Return the crop with three channels, resized to `size` (width, height).
+
+    Outside the image it is black. A (H, W) mono image gets three equal channels.
+    """
     scale_x, scale_y = crop.width / size[0], crop.height / size[1]
     # Maps pixel centres of the crop to pixel centres of the image.
     to_image = np.array(
@@ -226,7 +229,10 @@ def cut_out(image: np.ndarray, crop: CropSquare, size: tuple[int, int]) -> np.nd
             [0.0, scale_y, crop.top + 0.5 * scale_y - 0.5],
         ]
     )
-    return cv2.warpAffine(image, to_image, size, flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP)
+    crop_image = cv2.warpAffine(
+        image, to_image, size, flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP
+    )
+    return cv2.cvtColor(crop_image, cv2.COLOR_GRAY2BGR) if image.ndim == 2 else crop_image
 
 
 def _run_session(session: Any, inputs: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
