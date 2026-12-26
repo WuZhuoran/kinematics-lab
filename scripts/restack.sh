@@ -104,6 +104,8 @@ for branch in "${dependents[@]}"; do
 done
 
 # Rebase each stack once, from its top branch; --update-refs moves the branches below it.
+# Stacks can share commits below the point where they fork. Taking the committer date from
+# the author date gives those commits the same SHA in every rebase, so they stay shared.
 for tip in "${dependents[@]}"; do
   is_tip=true
   for other in "${dependents[@]}"; do
@@ -119,7 +121,8 @@ for tip in "${dependents[@]}"; do
   done
   echo "Rebasing ${stack[*]} onto origin/$base without the commits of #$merged"
   git switch --quiet "$tip"
-  if ! git rebase --quiet --onto "origin/$base" "${fork_of[$tip]}" "$tip" --update-refs; then
+  if ! git rebase --quiet --onto "origin/$base" "${fork_of[$tip]}" "$tip" \
+    --update-refs --committer-date-is-author-date; then
     git rebase --abort
     fail "$tip" "rebasing onto \`$base\` hit a conflict" "${stack[@]}"
     continue

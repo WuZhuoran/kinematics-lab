@@ -33,7 +33,9 @@ the README and specifications. Each one had to be rebased by hand
   some of its commits, and rebases them onto `main` from that fork point. It
   uses `--update-refs`, so a whole stack moves at once, then pushes the stack
   with one atomic `--force-with-lease` push and gets CI running on the
-  rebased branches. If a rebase meets a real conflict, or the push is
+  rebased branches. Rebased commits take their committer date from the
+  author date, so two stacks that share commits still share them afterwards
+  ([#120](https://github.com/WuZhuoran/kinematics-lab/issues/120)). If a rebase meets a real conflict, or the push is
   refused, it pushes nothing for that stack and comments on its pull requests
   with the cause and the command to run by hand
   ([#83](https://github.com/WuZhuoran/kinematics-lab/issues/83)).

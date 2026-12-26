@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Run scripts/restack.sh against a scratch "origin" with a fake gh, covering a
 # merged branch that had main merged into it, a branch that changes during the
-# run, a dry run and a real conflict. Run by test_restack.py.
+# run, a dry run, a real conflict and two chains that share commits. Run by
+# test_restack.py.
 #   restack_sim.sh <path-to-restack.sh>
 set -euo pipefail
 restack=$(readlink -f "$1")
@@ -32,7 +33,11 @@ case "$1 $2" in
     if [[ -f $state/race ]]; then bash "$state/race"; fi
     ;;
   "pr comment") echo "$3 $5" >>"$state/comments" ;;
-  "run list") echo "$((RANDOM + 100)) action_required" ;;
+  "run list")
+    # Commit dates have a resolution of one second, so let time pass between two chains.
+    if [[ -f $state/slow ]]; then sleep 1.1; fi
+    echo "$((RANDOM + 100)) action_required"
+    ;;
   "api --method") echo "$4" >>"$state/approvals" ;;
   "workflow run") echo "$4" >>"$state/ci" ;;
   *) echo "fake gh: unexpected $*" >&2; exit 1 ;;
@@ -73,10 +78,11 @@ squash_merge() {  # squash_merge <branch> <pr>: merge on origin as GitHub does
   printf '2 b2\n3 b3\n4 b4\n' >"$FAKE_GH/list"
 }
 
-run() {  # run [--dry-run]
+merged=1
+run() {  # run [--dry-run], for pull request $merged
   rm -rf "$root/run"
   git clone -q "$root/origin.git" "$root/run" 2>/dev/null
-  (cd "$root/run" && START_CI=true bash "$restack" 1 "$@") | sed 's/^/    | /' || true
+  (cd "$root/run" && START_CI=true bash "$restack" "$merged" "$@") | sed 's/^/    | /' || true
 }
 
 remote() { git --git-dir="$root/origin.git" rev-parse "$1"; }
@@ -129,6 +135,25 @@ b3_before=$(remote b3)
 run
 check "the stack isn't pushed" test "$(remote b3)" = "$b3_before"
 check "both PRs get a conflict comment" test "$(grep -c 'hit a conflict' "$FAKE_GH/comments")" = 2
+
+echo "Case 5: PR 3 and PR 5 both build on PR 2"
+setup
+git switch -q b2 && git switch -qc b5 && commit f 6 five && git push -q origin b5
+touch "$FAKE_GH/slow"
+squash_merge b1 1
+printf '2 b2\n3 b3\n5 b5\n' >"$FAKE_GH/list"
+run
+check "PR 3 and PR 5 still share the commit of PR 2" \
+  bash -c "test $(own_commits b2) = 1 && git --git-dir='$root/origin.git' merge-base --is-ancestor b2 b3 &&
+    git --git-dir='$root/origin.git' merge-base --is-ancestor b2 b5"
+squash_merge b2 2
+printf '3 b3\n5 b5\n' >"$FAKE_GH/list"
+merged=2
+run
+check "after PR 2 is merged too, PR 3 and PR 5 keep only their own commit" \
+  test "$(own_commits b3) $(own_commits b5)" = "1 1"
+check "PR 3 merges into main without conflicts" merges_cleanly b3
+check "PR 5 merges into main without conflicts" merges_cleanly b5
 
 echo "$pass passed, $failed failed"
 [[ $failed == 0 ]]
