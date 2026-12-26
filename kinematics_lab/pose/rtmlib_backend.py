@@ -77,6 +77,9 @@ class RtmPoseBackend:
                 device=device,
             )
         logger.debug("rtmlib: %s", loaded.getvalue().strip())
+        # rtmlib normalizes in float64 by default; the models take float32.
+        self._estimate.mean = np.asarray(self._estimate.mean, dtype=np.float32)
+        self._estimate.std = np.asarray(self._estimate.std, dtype=np.float32)
         if tensorrt:
             for model, path, tool in (
                 (detector, detector_path, self._detect),

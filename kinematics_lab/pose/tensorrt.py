@@ -160,8 +160,9 @@ def build_onnx_engine(onnx_path: Path, engine_path: Path) -> None:
 class TensorRtEngine:
     """Runs a serialized engine on the GPU, with buffers allocated by PyTorch.
 
-    Outputs whose shape depends on the data, such as detections after NMS, are
-    allocated when TensorRT reports their size.
+    Buffers of a known shape are allocated once, in pinned host memory and on the
+    GPU, and reused. Outputs whose shape depends on the data, such as detections
+    after NMS, are allocated when TensorRT reports their size.
     """
 
     def __init__(self, path: Path) -> None:
@@ -180,37 +181,52 @@ class TensorRtEngine:
         self._dtypes = {n: np.dtype(trt.nptype(self._engine.get_tensor_dtype(n))) for n in names}
         self._allocator = _output_allocator(trt, torch)
         self._stream = torch.cuda.Stream()
+        self._buffers: dict[tuple[str, tuple[int, ...]], tuple[Any, Any]] = {}
 
     def _is_input(self, trt: Any, name: str) -> bool:
         return bool(self._engine.get_tensor_mode(name) == trt.TensorIOMode.INPUT)
 
+    def _buffer(self, name: str, shape: tuple[int, ...]) -> tuple[Any, Any]:
+        """Pinned host tensor and GPU tensor for one input or output."""
+        buffer = self._buffers.get((name, shape))
+        if buffer is None:
+            torch = self._torch
+            dtype = _torch_dtype(torch, self._dtypes[name])
+            buffer = (
+                torch.empty(shape, dtype=dtype, pin_memory=True),
+                torch.empty(shape, dtype=dtype, device="cuda"),
+            )
+            self._buffers[name, shape] = buffer
+        return buffer
+
     def __call__(self, *inputs: np.ndarray) -> list[np.ndarray]:
         """Run the engine on host arrays, in input order; return outputs in output order."""
-        torch = self._torch
-        keep = []
-        for name, array in zip(self._inputs, inputs, strict=True):
-            tensor = torch.from_numpy(np.ascontiguousarray(array, dtype=self._dtypes[name])).cuda()
-            keep.append(tensor)
-            self._context.set_input_shape(name, tuple(tensor.shape))
-            self._context.set_tensor_address(name, tensor.data_ptr())
-        fixed: dict[str, Any] = {}
-        for name in self._outputs:
-            shape = tuple(self._context.get_tensor_shape(name))
-            if any(d < 0 for d in shape):
-                self._context.set_output_allocator(name, self._allocator)
-            else:
-                out = torch.empty(
-                    shape, dtype=_torch_dtype(torch, self._dtypes[name]), device="cuda"
-                )
-                self._context.set_tensor_address(name, out.data_ptr())
-                fixed[name] = out
-        if not self._context.execute_async_v3(self._stream.cuda_stream):
-            raise RuntimeError("TensorRT execution failed")
+        fixed: dict[str, tuple[Any, Any]] = {}
+        # Copies and execution share one stream, so they run in this order on the GPU.
+        with self._torch.cuda.stream(self._stream):
+            for name, array in zip(self._inputs, inputs, strict=True):
+                host, device = self._buffer(name, array.shape)
+                host.numpy()[...] = array
+                device.copy_(host, non_blocking=True)
+                self._context.set_input_shape(name, array.shape)
+                self._context.set_tensor_address(name, device.data_ptr())
+            for name in self._outputs:
+                shape = tuple(self._context.get_tensor_shape(name))
+                if any(d < 0 for d in shape):
+                    self._context.set_output_allocator(name, self._allocator)
+                else:
+                    fixed[name] = self._buffer(name, shape)
+                    self._context.set_tensor_address(name, fixed[name][1].data_ptr())
+            if not self._context.execute_async_v3(self._stream.cuda_stream):
+                raise RuntimeError("TensorRT execution failed")
+            for host, device in fixed.values():
+                host.copy_(device, non_blocking=True)
         self._stream.synchronize()
         results = []
         for name in self._outputs:
             if name in fixed:
-                results.append(fixed[name].cpu().numpy())
+                # The next call overwrites the pinned buffer.
+                results.append(fixed[name][0].numpy().copy())
                 continue
             shape = self._allocator.shapes[name]
             dtype = self._dtypes[name]
@@ -251,9 +267,9 @@ def _output_allocator(trt: Any, torch: Any) -> Any:
 
 
 def rtmlib_inference(engine: TensorRtEngine) -> Callable[[np.ndarray], list[np.ndarray]]:
-    """Adapt an engine to rtmlib's `inference(img)`: (H, W, C) float image in, outputs out."""
+    """Adapt an engine to rtmlib's `inference(img)`: (H, W, C) image in, outputs out."""
 
     def inference(image: np.ndarray) -> list[np.ndarray]:
-        return engine(image.transpose(2, 0, 1)[None].astype(np.float32))
+        return engine(image.transpose(2, 0, 1)[None])
 
     return inference
