@@ -247,7 +247,8 @@ scores and hints.
 ```text
 /data/kinlab/                         (outside Git; group-restricted 0750)
   registry/models.json                (model registry)
-  consent/consent_register.csv        (data steward only)
+  consent/consent_register.csv        (data steward only, §6.4)
+  consent/deletions.jsonl             (audit log of deleted sessions)
   sessions/<session_id>/
     manifest.json
     raw/<camera_id>/frames/…          (raw/lossless images or chunked container)
@@ -308,6 +309,27 @@ Schema version 0.1, written by `kinematics_lab/recording/manifest.py`:
  "input_size": [192, 256], "runtime": "tensorrt-fp16", "file": "rtmpose-m_halpe26.onnx",
  "sha256": "…", "source_url": "…", "licence": "Apache-2.0", "training_data_terms": "TBC", "added": "2027-02-10"}
 ```
+
+### 6.4 Consent register, retention and access
+
+The data steward keeps `consent/consent_register.csv` by hand under the data root. It holds one row per consent and no
+names; the signed forms that link an ID to a person are stored elsewhere.
+
+| Column | Value |
+|---|---|
+| `consent_id` | For example `C-0007` |
+| `subject_is_minor` | `yes` or `no` |
+| `uses` | Agreed uses separated by spaces: `recording`, `analysis`, `training`, `sharing` |
+| `retention_until` | Last day the data may be kept, as `YYYY-MM-DD` |
+| `guardian_consent_id`, `school_consent_id` | Both required for a minor, otherwise empty |
+| `withdrawn_on` | Date consent was withdrawn, otherwise empty |
+
+- Recording is refused, with the reason, unless the row exists, covers `recording`, is not withdrawn and its retention
+  date has not passed. The consent and the retention date are copied into the session manifest.
+- `kinlab retention --data-root <dir>` lists sessions past their retention date. `--delete` deletes them and adds an
+  entry to `consent/deletions.jsonl`. Sessions without a manifest are listed but never deleted.
+- `kinlab` creates files with mode 0640 and directories with 0750 at most, so only the owner and the owner's group can
+  read them.
 
 ## 7. Angle conventions (v0.1, image plane)
 
