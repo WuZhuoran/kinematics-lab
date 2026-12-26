@@ -23,6 +23,7 @@ in [docs/decisions](../decisions/README.md).
 | 08 | [Public datasets](08-public-datasets.md) | Public pose and motion-capture datasets on the Jetson, and which one to use for each check |
 | 09 | [Public-dataset benchmarks](09-public-dataset-benchmarks.md) | 2D accuracy, image-plane angles, kick timing and triangulation measured on those datasets |
 | 10 | [Choosing a kinematics method](10-monocular-3d-benchmarks.md) | Image-plane, monocular 3D and triangulated angles compared on the same data, and which to use |
+| 11 | [FLIR camera source](11-flir-camera-source.md) | Proposed design for recording from the FLIR cameras ([#45](https://github.com/WuZhuoran/kinematics-lab/issues/45)) |
 
 ## Traceability chain
 
