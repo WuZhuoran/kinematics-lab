@@ -1,9 +1,7 @@
 # Consent process
 
 Status: Proposed. The forms are drafts. Have the school or club, and where
-needed a legal adviser, check them against local law before the first use. The
-retention period is not decided yet
-([#106](https://github.com/WuZhuoran/kinematics-lab/issues/106)).
+needed a legal adviser, check them against local law before the first use.
 
 Nobody is recorded without a signed form, including the developer. This page
 explains how the [data policy](../../DATA_POLICY.md) is put into practice.
@@ -15,6 +13,17 @@ explains how the [data policy](../../DATA_POLICY.md) is put into practice.
 
 Record adult volunteers first. Phases 0 to 2 need no recordings of minors.
 
+## How long data is kept
+
+**Adults: one year from the day the form is signed**
+([#106](https://github.com/WuZhuoran/kinematics-lab/issues/106)). That date goes on
+the form and into `retention_until` in the consent register. Everything recorded
+under the consent is deleted by then: video, poses, angles and results. To keep
+data longer, ask the person to sign a new form before the date passes.
+
+**Minors: not decided yet.** Decide the period before the first recording of a
+minor.
+
 ## Who does what
 
 - The **data steward** keeps the signed forms and the consent register, and
@@ -23,7 +32,8 @@ Record adult volunteers first. Phases 0 to 2 need no recordings of minors.
 
 ## Before recording
 
-1. Explain the project and hand over the form. Give the person time to decide.
+1. Write the deletion date on the form, one year after the signing date. Explain
+   the project and hand over the form. Give the person time to decide.
 2. Check that recording is agreed, that each use is answered, and that the form
    is signed and dated. For a minor, check that the parent or guardian and the
    school or club have both signed.
@@ -41,8 +51,8 @@ text editor or a spreadsheet and keep the header as it is:
 
 ```text
 consent_id,subject_is_minor,uses,retention_until,guardian_consent_id,school_consent_id,withdrawn_on
-C-0001,no,recording analysis,2027-12-31,,,
-C-0002,yes,recording analysis,2027-12-31,G-0002,S-0002,
+C-0001,no,recording analysis,2028-02-15,,,
+C-0002,yes,recording analysis,2028-02-15,G-0002,S-0002,
 ```
 
 | Column | Value |

@@ -16,7 +16,7 @@ estimates the position of your joints and calculates angles and timing.
 - Files carry the consent ID above, not your name. You can still be recognised
   in the video, and possibly by the way you move.
 - The results are experimental. They are not medical advice or an official grade.
-- We delete your recordings and results by [date] at the latest.
+- We delete your recordings and results by [date one year after signing] at the latest.
 
 Taking part is voluntary. You can say no to any point below. You can also withdraw
 at any time without giving a reason, by contacting the responsible person. We then

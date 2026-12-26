@@ -43,6 +43,7 @@ must be listed in the deletion record so they can be reviewed.
   to cloud services without explicit consent for that use.
 - Restrict access to people working on the analysis.
 - Set a retention period before recording and store it in the session manifest.
+  For adults it is [one year from signing the consent form](docs/consent/README.md#how-long-data-is-kept).
   Delete data when it expires.
 - Keep raw recordings, annotations and derived data in separate folders, as
   described in [datasets/README.md](datasets/README.md).

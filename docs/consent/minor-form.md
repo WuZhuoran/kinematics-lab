@@ -19,7 +19,7 @@ then estimates the position of their joints and calculates angles and timing.
 - Files carry the consent ID above, not the child's name. The child can still be
   recognised in the video, and possibly by the way they move.
 - The results are experimental. They are not medical advice or an official grade.
-- We delete the recordings and results by [date] at the latest.
+- We delete the recordings and results by [date, period for minors not decided yet] at the latest.
 
 Taking part is voluntary. You can say no to any point below. You or your child can
 also withdraw at any time without giving a reason, by contacting the responsible
