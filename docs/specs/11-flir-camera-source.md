@@ -1,8 +1,7 @@
 # 11 – FLIR camera source: design
 
-Status: Proposed ([#45](https://github.com/WuZhuoran/kinematics-lab/issues/45)). The measurements below are from the
+Status: Proposed. The maintainer accepted the design on 2026-12-26; it is not implemented yet ([#45](https://github.com/WuZhuoran/kinematics-lab/issues/45)). The measurements below are from the
 Jetson Orin Nano Super with both cameras, JetPack 7.2.2, Spinnaker 4.4.0.246, 2026-12-25, in runs of 4 to 10 s.
-Nothing here is implemented yet.
 
 **Goal:** make a FLIR camera a `CameraSource`, so `kinlab record --camera flir` works and pose, angles and the viewer
 don't change. It covers SRS-CAP-007 and SRS-CAP-010.
@@ -11,14 +10,14 @@ don't change. It covers SRS-CAP-007 and SRS-CAP-010.
 trigger ([#47](https://github.com/WuZhuoran/kinematics-lab/issues/47)), the 10-minute recording test
 ([#48](https://github.com/WuZhuoran/kinematics-lab/issues/48)) and calibration.
 
-## Decisions for the maintainer
+## Decisions
 
-| Question | Recommendation | Issue |
+| Question | Decision | Issue |
 | --- | --- | --- |
-| One camera per session first, or both together? | One first, both as the next issue | [#131](https://github.com/WuZhuoran/kinematics-lab/issues/131) |
-| How does Spinnaker get into the container? | An optional local image built from the downloaded files | [#132](https://github.com/WuZhuoran/kinematics-lab/issues/132) |
+| One camera per session first, or both together? | One at a time, using either camera. Recording both together comes next | [#131](https://github.com/WuZhuoran/kinematics-lab/issues/131) |
+| How does Spinnaker get into the container? | An extra image, built only on the Jetson from the downloaded files ([decision 0013](../decisions/0013-spinnaker-in-a-local-image.md)) | [#132](https://github.com/WuZhuoran/kinematics-lab/issues/132) |
 
-Merging this page also accepts the two changes in [Contract and requirement changes](#contract-and-requirement-changes).
+The two changes in [Contract and requirement changes](#contract-and-requirement-changes) were accepted with the design.
 
 ## What the cameras showed
 
