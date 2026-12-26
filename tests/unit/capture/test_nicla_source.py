@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 
 from kinematics_lab.capture.base import CameraSettings, CaptureError, Clock, DropEvent, opened
-from kinematics_lab.capture.nicla_source import NiclaSource, SerialPort
+from kinematics_lab.capture.nicla_source import NetworkAddress, NiclaSource, SerialPort
 from tests.support.conformance import assert_camera_source_conforms
 
 WIDTH, HEIGHT = 160, 120
@@ -264,7 +264,7 @@ def test_reading_fails_once_every_reconnect_attempt_fails() -> None:
 def test_open_explains_what_to_check_when_the_nicla_does_not_answer() -> None:
     source = make_source(FakePort(FakeNicla([], answers_hello=False)), hello_timeout_s=0.1)
 
-    with pytest.raises(CaptureError, match=r"main\.py"):
+    with pytest.raises(CaptureError, match=r"install\.py"):
         source.open(SETTINGS)
 
 
@@ -316,3 +316,20 @@ def test_serial_port_carries_every_byte_value_unchanged_in_both_directions() -> 
 
     assert received == every_byte
     assert sent == every_byte
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("192.168.1.50", NetworkAddress("192.168.1.50", 5600)),
+        ("nicla.local:81", NetworkAddress("nicla.local", 81)),
+    ],
+)
+def test_a_network_address_has_a_default_port(text: str, expected: NetworkAddress) -> None:
+    assert NetworkAddress.parse(text) == expected
+
+
+@pytest.mark.parametrize("text", ["", ":5600", "nicla:0", "nicla:usb"])
+def test_a_network_address_without_a_host_or_valid_port_is_rejected(text: str) -> None:
+    with pytest.raises(ValueError, match=r"HOST|invalid literal"):
+        NetworkAddress.parse(text)

@@ -12,7 +12,7 @@ from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 import cv2
 import numpy as np
@@ -38,7 +38,12 @@ from kinematics_lab.capture.base import (
     opened,
 )
 from kinematics_lab.capture.file_source import Pacer, VideoFileSource
-from kinematics_lab.capture.nicla_source import SUPPORTED_SIZES, NiclaSource
+from kinematics_lab.capture.nicla_source import (
+    SUPPORTED_SIZES,
+    WIFI_PORT,
+    NetworkAddress,
+    NiclaSource,
+)
 from kinematics_lab.capture.session_source import RecordedSessionSource, find_camera
 from kinematics_lab.geometry.angles import ANGLE_NAMES, CONVENTION_VERSION
 from kinematics_lab.monitoring.performance import PerformanceReport
@@ -99,7 +104,7 @@ def build_parser() -> argparse.ArgumentParser:
     replay.set_defaults(handler=run_replay)
 
     nicla = commands.add_parser(
-        "nicla", help="stream from a Nicla Vision on USB and report frame rate and drops"
+        "nicla", help="stream from a Nicla Vision and report frame rate and drops"
     )
     add_nicla_arguments(nicla)
     nicla.add_argument("--camera-id", default="nicla-01", help="camera name for the frames")
@@ -312,6 +317,13 @@ def add_nicla_arguments(parser: argparse.ArgumentParser) -> None:
         "/dev/serial/by-id/usb-Arduino_Nicla_Vision* link, else /dev/ttyACM0)",
     )
     parser.add_argument(
+        "--wifi",
+        type=NetworkAddress.parse,
+        metavar="HOST[:PORT]",
+        help="connect to the Nicla over Wi-Fi instead of USB, e.g. 192.168.1.50 "
+        f"(default port {WIFI_PORT}); `kinlab nicla` over USB prints the address",
+    )
+    parser.add_argument(
         "--size", choices=[f"{w}x{h}" for w, h in SUPPORTED_SIZES], default="640x480"
     )
     parser.add_argument("--quality", type=int, default=50, help="JPEG quality on the Nicla, 1-100")
@@ -391,20 +403,31 @@ def run_replay(args: argparse.Namespace) -> int:
     return 0
 
 
+def describe_nicla_wifi(status: dict[str, Any] | None) -> str:
+    """Explain the Wi-Fi state that the Nicla reports."""
+    if status is None:
+        return "not set up"
+    if status["connected"]:
+        return f"connected, use --wifi {status['address']}:{status['port']}"
+    return f"not connected ({status.get('error', 'still joining, or wrong network or password')})"
+
+
 def run_nicla(args: argparse.Namespace) -> int:
     """Stream from a Nicla Vision and print its frame rate, intervals and drops."""
     width, height = (int(value) for value in args.size.split("x"))
+    port = args.wifi or args.port
     source = NiclaSource(
-        args.port, camera_id=args.camera_id, session_id=args.session_id, jpeg_quality=args.quality
+        port, camera_id=args.camera_id, session_id=args.session_id, jpeg_quality=args.quality
     )
     timestamps: list[int] = []
     last = None
     with opened(source, CameraSettings(width=width, height=height)) as info:
         print(
-            f"{info.model} on {args.port}: {info.width}x{info.height}, "
+            f"{info.model} on {port}: {info.width}x{info.height}, "
             f"OpenMV {info.applied_settings['firmware']}, "
             f"{info.frame_rate:.1f} fps on the board"
         )
+        print(f"Wi-Fi: {describe_nicla_wifi(info.applied_settings.get('wifi'))}")
         end_ns = host_monotonic_ns() + round(args.seconds * 1e9)
         try:
             while host_monotonic_ns() < end_ns:
@@ -547,7 +570,7 @@ def create_source(args: argparse.Namespace, session_id: str) -> tuple[CameraSour
         return file_source, CameraSettings()
     width, height = (int(value) for value in args.size.split("x"))
     nicla = NiclaSource(
-        args.port,
+        args.wifi or args.port,
         camera_id=args.camera_id or "nicla-01",
         session_id=session_id,
         jpeg_quality=args.quality,

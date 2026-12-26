@@ -2,9 +2,8 @@
 
 Status: Verified on the Jetson Orin Nano Super, JetPack 7.2.2, with an Arduino
 Nicla Vision (ABX00051) on OpenMV firmware 4.3.3 over USB, 2026-12-24
-([#26](https://github.com/WuZhuoran/kinematics-lab/issues/26)). Wi-Fi streaming
-is not built yet; it is tracked in
-[#16](https://github.com/WuZhuoran/kinematics-lab/issues/16).
+([#26](https://github.com/WuZhuoran/kinematics-lab/issues/26)).
+[Wi-Fi](#use-wi-fi-as-a-backup) is a backup for when a cable isn't possible.
 
 The Nicla Vision sends JPEG frames to the Jetson over its USB cable. On the
 Jetson, `NiclaSource` in
@@ -41,19 +40,18 @@ previewing the camera or updating its firmware.
    lrwxrwxrwx 1 root root 13 Dec 24 22:14 usb-Arduino_Nicla_Vision_Virtual_Comm_Port_in_HS_Mode_377E36583532-if00 -> ../../ttyACM0
    ```
 
-2. Copy the stream script to the board's drive as `main.py`, from the
-   repository root:
+2. Install the stream script from the repository root. Your user needs access to
+   the serial port, through the `dialout` group:
 
    ```sh
-   drive="$(dirname "$(ls /media/"$USER"/*/.openmv_disk)")"
-   cp scripts/nicla/main.py "$drive/main.py" && sync
+   python3 scripts/nicla/install.py
    ```
 
-3. Press the board's reset button, or unplug it and plug it back in. The
-   board runs `main.py` when it starts. The LED blinks blue at an even pace
-   while no program has the port open, and turns green while one does.
+   It writes `main.py` on the board, checks it and restarts the board. The LED
+   then blinks blue at an even pace while no program is connected, and turns green
+   while one is. Run it again after `scripts/nicla/main.py` changes.
 
-4. Stream for 10 seconds inside the Docker image. The wrapper passes the
+3. Stream for 10 seconds inside the Docker image. The wrapper passes the
    board's serial port into the container:
 
    ```sh
@@ -61,7 +59,7 @@ previewing the camera or updating its firmware.
      --snapshot /data/sessions/nicla-check/snapshot.jpg
    ```
 
-5. Run the hardware test:
+4. Run the hardware test:
 
    ```sh
    scripts/jetson/kinlab-docker.sh run python -m pytest -m hardware tests/hardware/test_nicla_source.py
@@ -105,6 +103,57 @@ run at 640 × 480 and quality 50, in the MAXN SUPER power mode, delivered
 10,773 frames at 18.0 fps, with frame intervals of 55.6 ms (p50), 56.0 ms (p95)
 and 109.8 ms at most, and no dropped frames or reconnects.
 
+## Use Wi-Fi as a backup
+
+USB is the default: it is faster, needs no password and isn't affected by the
+radio. Use Wi-Fi only when a cable can't reach. The board still needs power, for
+example from a USB power bank.
+
+**Privacy.** The video is sent unencrypted, and anyone on the same network can
+connect to the board. Use a network that you control, not a school's or a
+club's. The password is stored on the board as plain text.
+
+**Prerequisites:** the Jetson and the board on the same network, which must offer
+2.4 GHz, because the Nicla doesn't support 5 GHz.
+
+1. Connect the board by USB and enter the network and its password:
+
+   ```sh
+   python3 scripts/nicla/install.py --wifi
+   ```
+
+2. Read the board's address, still over USB. If it says `not connected`, wait 20 s
+   and try again:
+
+   ```sh
+   scripts/jetson/kinlab-docker.sh run kinlab nicla --seconds 5
+   ```
+
+   ```text
+   Wi-Fi: connected, use --wifi 192.168.1.50:5600
+   ```
+
+3. Stream or record over Wi-Fi with that address:
+
+   ```sh
+   scripts/jetson/kinlab-docker.sh run kinlab nicla --wifi 192.168.1.50 --seconds 10
+   ```
+
+   `kinlab record` takes `--wifi` too.
+
+The router may give the board another address later. Reserve one for it in the
+router, or repeat step 2.
+
+The board accepts one connection at a time. If a program opens its USB port, USB
+takes over and the Wi-Fi connection ends. `python3 scripts/nicla/install.py
+--no-wifi` removes the settings.
+
+Status: Not yet verified on a real network
+([#16](https://github.com/WuZhuoran/kinematics-lab/issues/16)). Checked so far: the
+stream script and `NiclaSource` work together over a local TCP connection, the
+board finds a 2.4 GHz network, and a wrong network or damaged settings don't affect
+USB, which stayed at 18.0 fps. Frame rate and drops over Wi-Fi are not measured.
+
 ## Troubleshooting
 
 | Symptom | Cause and fix |
@@ -112,11 +161,12 @@ and 109.8 ms at most, and no dropped frames or reconnects.
 | `cannot open /dev/ttyACM0: [Errno 13] Permission denied` | Outside Docker, your user isn't in `dialout`; see the end of [Steps](#steps). |
 | `cannot open ...: [Errno 16] Device or resource busy` | Another program, such as OpenMV IDE or a second `kinlab`, has the port open. Close it. |
 | `cannot open /dev/ttyACM0: [Errno 2] No such file or directory` | The port number changed when the board reset. Outside Docker, `kinlab nicla` finds the board through `/dev/serial/by-id`; in Docker, start a new container so the wrapper passes the new port. |
-| `no answer on ... check that scripts/nicla/main.py is installed` | The board is running another script. Repeat steps 2 and 3. |
-| `the Nicla speaks stream protocol ...` | The board's `main.py` is older or newer than the checked-out code. Repeat steps 2 and 3. |
-| LED blinks blue in pairs with a pause | OpenMV's default `main.py` is still running. Repeat steps 2 and 3. |
+| `no answer on ... check that scripts/nicla/install.py was run` | The board is running another script. Repeat step 2. |
+| `the Nicla speaks stream protocol ...` | The board's `main.py` is older or newer than the checked-out code. Repeat step 2. |
+| LED blinks blue in pairs with a pause | OpenMV's default `main.py` is still running. Repeat step 2. |
+| The LED is also red | Wi-Fi is set up but not connected. Check the network and password with `install.py --wifi`, and that the network offers 2.4 GHz. USB keeps working. |
+| `cannot open 192.168.1.50:5600: timed out` | The address changed, the board has no power, or another program is connected. Read the address again over USB. |
 | The frame rate halves | Frames are too large for USB. Lower `--quality`, choose `--size 320x240`, or add light. |
-| No drive appears on the Jetson | Drives are mounted automatically only for the user logged in at the Jetson's desktop. Otherwise run `sudo mount /dev/sda1 /mnt`, using the device that `lsblk` shows with `TRAN` `usb`, then `sudo cp scripts/nicla/main.py /mnt/main.py && sudo umount /mnt` instead of step 2. |
 
 To use OpenMV IDE again, close `kinlab` first; the IDE stops the script when
 it connects.
@@ -124,7 +174,7 @@ it connects.
 ## How it works
 
 `scripts/nicla/main.py` is MicroPython that runs on the board. It waits for
-the host to send the image size and JPEG quality, then answers each frame
+the host to send the image size and JPEG quality, over USB or a TCP connection, then answers each frame
 request with one JPEG frame and a header that holds its frame counter and
 millisecond clock. The protocol is described at the top of
 [`nicla_source.py`](../../kinematics_lab/capture/nicla_source.py).

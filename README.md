@@ -159,10 +159,10 @@ Status: Verified on the Jetson Orin Nano Super, JetPack 7.2.2, with a Nicla
 Vision on OpenMV firmware 4.3.3 over USB, 2026-12-24
 ([#26](https://github.com/WuZhuoran/kinematics-lab/issues/26)).
 
-Copy [`scripts/nicla/main.py`](scripts/nicla/main.py) to the Nicla's USB drive
-as `main.py`, reset the board, and stream for 10 seconds:
+Install the stream script on the board, and stream for 10 seconds:
 
 ```sh
+python3 scripts/nicla/install.py
 scripts/jetson/kinlab-docker.sh run kinlab nicla --seconds 10
 ```
 
