@@ -216,7 +216,7 @@ flowchart LR
 ```
 
 The comparison and the score are implemented in `kinematics_lab/analysis/scoring.py` for front kicks
-([#94](https://github.com/WuZhuoran/kinematics-lab/issues/94)). The hints are not
+([#94](https://github.com/WuZhuoran/kinematics-lab/issues/94)), and the hints in `kinematics_lab/analysis/hints.py`
 ([#95](https://github.com/WuZhuoran/kinematics-lab/issues/95)).
 
 The reference is an ordinary session, so it uses the same analysis, storage, consent and retention rules as the
@@ -253,7 +253,10 @@ and a repetition score of 75 %.
 - **Coverage:** the share of the samples needed by the metrics that are valid. A metric without valid samples is left
   out and the remaining weights are rescaled. Below the minimum coverage there is no score.
 - **Reported, not scored:** total duration and the spread between repetitions.
-- **Hints:** fixed templates turn the differences that cost the most score into text. No language model is involved.
+- **Hints:** fixed templates turn up to three differences per repetition into text, the largest loss first. No language
+  model is involved. They use the hip and knee at the chamber, at the peak and on average during the retraction, and the
+  phase with the largest timing difference. A difference within its metric's tolerance, a missing measurement and a
+  repetition without a score give no hint. The foot path gives none, because it follows from the hip and knee.
 
 - **Sampling:** the reference repetition is sampled at 101 evenly spaced times, and the attempt at the same share of the
   same phase. Angles are the smoothed ones. The ankle is used for the foot because every skeleton has it.

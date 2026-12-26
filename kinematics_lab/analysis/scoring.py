@@ -68,7 +68,7 @@ FRONT_KICK_PROFILE = ScoringProfile(
 class Measurement:
     """One compared value and the frames it comes from.
 
-    For a path, the values are those at its largest difference.
+    For a path, the values are those at its largest difference. For a phase, they are means.
 
     Attributes:
         name: For example `knee_flexion at chamber`.
@@ -239,6 +239,7 @@ class _Pair:
 
     def joint_angle_path(self, rule: MetricRule) -> MetricResult:
         differences, measurements = [], []
+        retraction = self.times[0] >= self.key_times[0][2]
         for joint in JOINTS:
             expected, seen = (
                 track.at(track.angles[f"{joint}_{rep.side}"], times)
@@ -256,6 +257,20 @@ class _Pair:
                         float(seen[i]),
                         float(difference[i]),
                         *self._frames_at(i),
+                    )
+                )
+            # The retraction has no key position of its own, so its mean is measured here.
+            valid = retraction & np.isfinite(difference)
+            if valid.any():
+                measurements.append(
+                    Measurement(
+                        f"{joint} during retraction",
+                        rule.unit,
+                        float(expected[valid].mean()),
+                        float(seen[valid].mean()),
+                        float(difference[valid].mean()),
+                        (self.key_frames[0][2], self.key_frames[0][3]),
+                        (self.key_frames[1][2], self.key_frames[1][3]),
                     )
                 )
         return _result(rule, np.concatenate(differences), measurements)

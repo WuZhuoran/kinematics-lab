@@ -25,6 +25,7 @@ from kinematics_lab.analysis.comparison import (
     time_normalised_curves,
 )
 from kinematics_lab.analysis.framing import DEFAULT_MARGIN, check_framing
+from kinematics_lab.analysis.hints import improvement_hints
 from kinematics_lab.analysis.live import LiveAnalysis
 from kinematics_lab.analysis.offline import AnalyzedFrame, OfflineRunStats, analyze_offline
 from kinematics_lab.analysis.repetitions import KEY_FRAME_NAMES, Repetition
@@ -749,6 +750,9 @@ def run_score(args: argparse.Namespace) -> int:
         )
         verdict = f"no score ({rep.reason})" if rep.score is None else f"{rep.score:5.1f}%"
         print(f"{rep.repetition} {rep.side}  {verdict}  {metrics}  coverage {rep.coverage:.0%}")
+        for hint in improvement_hints(rep, result.profile):
+            frames = "-".join(str(frame) for frame in hint.attempt_frames)
+            print(f"     {hint.text}  (frame {frames})")
     if result.score is not None:
         print(f"movement accuracy score: {result.score:.1f}%")
     print("experimental, 2D image plane; similarity to this reference, not a grade")

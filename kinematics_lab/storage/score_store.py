@@ -9,6 +9,7 @@ from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
 
+from kinematics_lab.analysis.hints import improvement_hints
 from kinematics_lab.analysis.scoring import (
     FRONT_KICK_PROFILE,
     RepetitionScore,
@@ -109,7 +110,13 @@ def write_comparison(attempt_path: Path, result: SessionComparison, created: dat
         },
         "attempt": _describe(result.attempt),
         "profile": asdict(result.profile),
-        "repetitions": [asdict(score) for score in result.repetitions],
+        "repetitions": [
+            {
+                **asdict(score),
+                "hints": [asdict(hint) for hint in improvement_hints(score, result.profile)],
+            }
+            for score in result.repetitions
+        ],
     }
     path = attempt_path.parent.parent / f"comparison__{run_id}.json"
     text = json.dumps(content, indent=2, allow_nan=False)
