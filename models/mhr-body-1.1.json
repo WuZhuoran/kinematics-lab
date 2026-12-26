@@ -1,0 +1,11 @@
+{
+  "name": "mhr-body",
+  "version": "1.1",
+  "task": "body-model",
+  "source_url": "https://huggingface.co/momolesang/InstantHMR/resolve/main/mhr-body.onnx",
+  "license": "LicenseRef-SAM",
+  "license_url": "https://github.com/Naturalpad-studio/InstantHMR/blob/6b187ea/LICENSE-SAM",
+  "sha256": "eca2224d724f91b9e4f4bd7c86f6eafc74ab59ff0494bfb462e375cd04dac0fb",
+  "file_name": "mhr-body.onnx",
+  "notes": "Turns InstantHMR's pose and shape parameters into 3D keypoints and a mesh. Built from Meta's MHR body model (Apache-2.0). SAM License terms: use, including commercial use, is allowed; pass the licence text on with the weights; acknowledge the SAM Materials in publications; no military, weapons, nuclear or espionage use, and no reverse engineering. It is not an open-source licence."
+}

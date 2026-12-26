@@ -30,9 +30,10 @@ record any restrictions on commercial use or redistribution in `notes`.
 `kinematics_lab.pose.registry` loads these manifests and checks them:
 
 - The file name must be `<name>-<version>.json`.
-- `keypoint_format` is `COCO-17` or `Halpe-26`, the named skeletons in
-  `kinematics_lab.geometry.conventions`.
-- `input_size` is `[width, height]` in pixels.
+- `task` is `2d-pose`, `monocular-3d-pose`, `person-detection` or `body-model`.
+- `keypoint_format` is `COCO-17`, `Halpe-26` or, for 3D models, `MHR-70`, the named
+  skeletons in `kinematics_lab.geometry.conventions`. Only pose models have one.
+- `input_size` is `[width, height]` in pixels. A `body-model` has none.
 - Before a model is used, the weights file's SHA-256 must match `sha256`.
 
 Results store a model ID made of the manifest name, version and runtime, for
@@ -67,6 +68,31 @@ uv run kinlab overlay clip.mp4 --out overlay.mp4 \
   --model rtmpose-m-halpe26-4d3e73dd --detector yolox-m-humanart-c2c7a14a \
   --weights-dir "$KINLAB_MODELS_DIR"
 ```
+
+## Estimate 3D joints from one camera
+
+InstantHMR estimates the main subject's 3D joints on the person box of the 2D model
+([decision 0012](../docs/decisions/0012-instanthmr-for-single-camera-3d.md)). It needs two
+files, `instanthmr-medium-commercial-fit1.onnx` and `mhr-body.onnx`, from the
+`source_url` of their manifests. Their SAM License is not an open-source licence; the
+manifests list its conditions.
+
+On the Jetson, add `--model-3d` to `kinlab analyze`:
+
+```sh
+scripts/jetson/kinlab-docker.sh run kinlab analyze /data/clips/clip.mp4 \
+  --model rtmpose-m-halpe26-4d3e73dd --detector yolox-tiny-humanart-6f3252f9 \
+  --model-3d instanthmr-medium-commercial-fit1-1.1 --focal-px 900 \
+  --weights-dir /data/models --data-root /data --device cuda:0 --tensorrt
+```
+
+`--focal-px` is the camera's focal length in pixels. Without it, 1.05 image diagonals
+are assumed. The joints and angles go into their own files, labelled
+`monocular_estimate`: they come from what the model learned about bodies, not from a
+measurement. `kinlab view` and `kinlab render` show the 3D angles of a session's latest run
+below the 2D ones, with the same label; for a video, pass `--monocular-angles`.
+**Don't use them for coaching or scores yet.** They have not been compared
+with triangulated Taekwondo kicks.
 
 ## TensorRT engines on the Jetson
 

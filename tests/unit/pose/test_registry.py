@@ -86,6 +86,19 @@ def test_person_detector_manifest_with_keypoints_is_rejected(tmp_path: Path) -> 
         load_manifest(path)
 
 
+def test_a_monocular_model_and_its_body_model_load(tmp_path: Path) -> None:
+    network = manifest_data(task="monocular-3d-pose", keypoint_format="MHR-70")
+    body = manifest_data(name="tiny-body", task="body-model")
+    del body["keypoint_format"], body["input_size"]
+    write_manifest(tmp_path, network)
+    write_manifest(tmp_path, body)
+
+    registry = load_registry(tmp_path)
+
+    assert registry["tiny-pose-1.0.0"].pose_skeleton == "mhr70"
+    assert registry["tiny-body-1.0.0"].skeleton is None
+
+
 def test_manifest_file_must_be_named_after_model_and_version(tmp_path: Path) -> None:
     path = tmp_path / "renamed.json"
     path.write_text(json.dumps(manifest_data()), encoding="utf-8")

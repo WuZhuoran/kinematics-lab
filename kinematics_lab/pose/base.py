@@ -44,7 +44,7 @@ class PoseFrame:
         timestamp_ns: Copied from the `FramePacket`.
         persons: Detections, possibly empty.
         model_id: Registry key of the model that produced the poses.
-        inference_ms: Wall time spent in the backend for this frame.
+        inference_ms: Time the backend worked on this frame, without waiting for its turn.
         space: Always `image_plane` in Phases 1 and 2 (decision 0003).
     """
 
@@ -78,7 +78,11 @@ class PoseEstimator(Protocol):
         ...
 
     def infer(self, frame: FramePacket) -> PoseFrame:
-        """Estimate poses in one frame and copy the frame's identity to the result."""
+        """Estimate poses in one frame and copy the frame's identity to the result.
+
+        Must be safe to call from several threads. The result must not depend on
+        the order of the frames.
+        """
         ...
 
 
