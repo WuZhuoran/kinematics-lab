@@ -8,6 +8,7 @@ import os
 import signal
 import threading
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -24,13 +25,14 @@ from kinematics_lab.capture.base import (
     iter_frames,
     opened,
 )
-from kinematics_lab.capture.file_source import VideoFileSource
+from kinematics_lab.capture.file_source import Pacer, VideoFileSource
 from kinematics_lab.capture.nicla_source import SUPPORTED_SIZES, NiclaSource
+from kinematics_lab.capture.session_source import RecordedSessionSource
 from kinematics_lab.geometry.angles import ANGLE_NAMES, CONVENTION_VERSION
 from kinematics_lab.pose.loader import create_estimator
 from kinematics_lab.pose.registry import load_registry
 from kinematics_lab.recording.disk_space import DiskSpaceError
-from kinematics_lab.recording.manifest import Movement, new_session_id
+from kinematics_lab.recording.manifest import Movement, RunRecord, new_session_id
 from kinematics_lab.recording.session import SessionPlan, record_session
 from kinematics_lab.recording.transcode import transcode
 from kinematics_lab.storage import session_layout
@@ -49,10 +51,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("-v", "--verbose", action="store_true", help="log debug messages")
     commands = parser.add_subparsers(dest="command", required=True)
 
-    replay = commands.add_parser("replay", help="read a video file through the capture path")
-    replay.add_argument("video", type=Path, help="video file to replay")
-    replay.add_argument("--camera-id", default="file-01", help="camera name for the frames")
-    replay.add_argument("--session-id", default="replay", help="session name for the frames")
+    replay = commands.add_parser(
+        "replay", help="read a video file or a recorded session through the capture path"
+    )
+    add_replay_arguments(replay)
     replay.add_argument(
         "--realtime", action="store_true", help="deliver frames at their original pace"
     )
@@ -101,14 +103,15 @@ def build_parser() -> argparse.ArgumentParser:
     overlay.set_defaults(handler=run_overlay)
 
     analyze = commands.add_parser(
-        "analyze", help="estimate poses and angles on every frame of a video"
+        "analyze", help="estimate poses and angles on every frame of a video or session"
     )
-    analyze.add_argument("video", type=Path, help="video file to analyse")
-    analyze.add_argument("--camera-id", default="file-01", help="camera name for the frames")
-    analyze.add_argument("--session-id", help="session name; defaults to the file name")
+    add_replay_arguments(analyze)
     add_model_arguments(analyze)
     analyze.add_argument(
-        "--data-root", type=Path, help="write poses, angles and a run summary under this directory"
+        "--data-root",
+        type=Path,
+        help="write poses, angles and a run summary under this directory; "
+        "results of a recorded session always go into the session",
     )
     analyze.add_argument("--csv", action="store_true", help="also export the tables as CSV")
     analyze.set_defaults(handler=run_analyze)
@@ -137,6 +140,20 @@ def build_parser() -> argparse.ArgumentParser:
     )
     retention.set_defaults(handler=run_retention)
     return parser
+
+
+def add_replay_arguments(parser: argparse.ArgumentParser) -> None:
+    """Add the options that choose a video file or a recorded session."""
+    parser.add_argument(
+        "input", type=Path, help="video file, or directory of a session made by `kinlab record`"
+    )
+    parser.add_argument(
+        "--camera-id",
+        help="camera name for a video's frames (default: file-01), or camera of a session to read",
+    )
+    parser.add_argument(
+        "--session-id", help="session name for a video's frames; defaults to the file name"
+    )
 
 
 def add_nicla_arguments(parser: argparse.ArgumentParser) -> None:
@@ -188,11 +205,26 @@ def add_model_arguments(parser: argparse.ArgumentParser) -> None:
     )
 
 
-def run_replay(args: argparse.Namespace) -> int:
-    """Replay a video file and print a frame summary."""
-    source = VideoFileSource(
-        args.video, camera_id=args.camera_id, session_id=args.session_id, realtime=args.realtime
+def replay_source(
+    args: argparse.Namespace, *, realtime: bool = False
+) -> VideoFileSource | RecordedSessionSource:
+    """Open the video file or recorded session named on the command line."""
+    if args.input.is_dir():
+        if args.session_id is not None:
+            raise SystemExit("--session-id applies to video files; a session keeps its own name")
+        pacer = Pacer() if realtime else None
+        return RecordedSessionSource(args.input, camera_id=args.camera_id, pacer=pacer)
+    return VideoFileSource(
+        args.input,
+        camera_id=args.camera_id or "file-01",
+        session_id=args.session_id or args.input.stem,
+        realtime=realtime,
     )
+
+
+def run_replay(args: argparse.Namespace) -> int:
+    """Replay a video file or a session and print a frame summary."""
+    source = replay_source(args, realtime=args.realtime)
     first = last = None
     with opened(source, CameraSettings()) as info:
         for packet in iter_frames(source):
@@ -200,7 +232,7 @@ def run_replay(args: argparse.Namespace) -> int:
                 first = packet
             last = packet
         stats = source.stats()
-    print(f"{args.video.name}: {info.width}x{info.height} at {info.frame_rate:.3f} fps")
+    print(f"{args.input.name}: {info.width}x{info.height} at {info.frame_rate:.3f} fps")
     print(f"frames: {stats.frames}, dropped: {stats.dropped_frames}")
     if first is not None and last is not None:
         duration_s = (last.timestamp_ns - first.timestamp_ns) / 1e9
@@ -341,7 +373,14 @@ def run_overlay(args: argparse.Namespace) -> int:
 
 
 def run_analyze(args: argparse.Namespace) -> int:
-    """Run offline analysis on a video and print a summary of the angles."""
+    """Run offline analysis on a video or session and print a summary of the angles."""
+    source = replay_source(args)
+    if isinstance(source, RecordedSessionSource):
+        if "analysis" not in source.manifest.consent.uses:
+            print(f"not analysed: consent {source.manifest.consent.consent_id} does not cover it")
+            return 1
+        # <data root>/sessions/<session>
+        args.data_root = args.input.resolve().parents[1]
     estimator = create_estimator(
         args.model,
         manifests_dir=args.manifests_dir,
@@ -351,8 +390,6 @@ def run_analyze(args: argparse.Namespace) -> int:
         tensorrt=args.tensorrt,
     )
     estimator.warmup(3)
-    session_id = args.session_id or args.video.stem
-    source = VideoFileSource(args.video, camera_id=args.camera_id, session_id=session_id)
     stats = OfflineRunStats()
     with opened(source, CameraSettings()) as info:
         selector = SubjectSelector((info.width, info.height))
@@ -362,7 +399,7 @@ def run_analyze(args: argparse.Namespace) -> int:
         for angle in frame.angles:
             if angle.value_deg is not None:
                 valid[angle.name].append(angle.value_deg)
-    print(f"{args.video.name}: {stats.frames} frames with {estimator.model_id}")
+    print(f"{args.input.name}: {stats.frames} frames with {estimator.model_id}")
     print(
         f"pose_failed {stats.pose_failed}, no subject {stats.no_subject}, "
         f"throughput {stats.throughput_fps:.1f} fps, "
@@ -374,7 +411,9 @@ def run_analyze(args: argparse.Namespace) -> int:
         low, high = (min(values), max(values)) if values else (float("nan"), float("nan"))
         print(f"{name:<16} {share:5.1f}%  {low:9.1f}  {high:9.1f}")
     if args.data_root is not None:
-        written = write_outputs(args, estimator.manifest.key, estimator.model_id, frames, stats)
+        written = write_outputs(
+            args, source, estimator.manifest.key, estimator.model_id, frames, stats
+        )
         for path in written:
             print(f"wrote {path}")
     return 0
@@ -382,16 +421,19 @@ def run_analyze(args: argparse.Namespace) -> int:
 
 def write_outputs(
     args: argparse.Namespace,
+    source: VideoFileSource | RecordedSessionSource,
     model_key: str,
     model_id: str,
     frames: list[AnalyzedFrame],
     stats: OfflineRunStats,
 ) -> list[Path]:
     """Write the run's poses, angles and summary into the session layout."""
-    session_id = frames[0].session_id if frames else (args.session_id or args.video.stem)
+    if not frames:
+        raise SystemExit(f"{args.input} has no frames, so there is nothing to write")
+    session_id, camera_id = frames[0].session_id, frames[0].camera_id
     root: Path = args.data_root
-    pose_path = session_layout.pose2d_path(root, session_id, args.camera_id, model_id)
-    angles_path = session_layout.angles_path(root, session_id, args.camera_id, model_id)
+    pose_path = session_layout.pose2d_path(root, session_id, camera_id, model_id)
+    angles_path = session_layout.angles_path(root, session_id, camera_id, model_id)
     write_pose2d(pose_path, frames)
     write_angles(angles_path, frames)
     written = [pose_path, angles_path]
@@ -408,8 +450,8 @@ def write_outputs(
         "created_utc": created.isoformat(timespec="seconds"),
         "mode": "offline",
         "session_id": session_id,
-        "camera_id": args.camera_id,
-        "source_file": args.video.name,
+        "camera_id": camera_id,
+        "source_file": args.input.name,
         "model": {
             "model_id": model_id,
             "manifest": model_key,
@@ -431,6 +473,10 @@ def write_outputs(
     results = session_layout.results_path(root, session_id, run_id)
     results.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     written.append(results)
+    if isinstance(source, RecordedSessionSource):
+        run = RunRecord(run_id, model_id, model_key, "offline")
+        session = source.manifest
+        replace(session, runs=(*session.runs, run)).save(session_layout.manifest_path(args.input))
     return written
 
 
