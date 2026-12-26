@@ -34,10 +34,11 @@ rm -f "$out/$name.tegrastats.log"  # tegrastats appends to an existing log
 tegrastats --interval 1000 --logfile "$out/$name.tegrastats.log" &
 stats_pid=$!
 start=$(date +%s)
-# c3d and openpyxl read the Kyokushin C3D and IMU spreadsheets; they are installed into the
-# throwaway container and are not project dependencies.
+# c3d and openpyxl read the Kyokushin C3D and IMU spreadsheets, and timm and einops are
+# needed by the monocular 3D lifters' upstream code (mono3d.py); they are installed into
+# the throwaway container and are not project dependencies.
 "$repo/scripts/jetson/kinlab-docker.sh" run bash -c \
-  'pip install -q --user c3d openpyxl 2>/dev/null; cd scripts/benchmarks && "$@"' _ "$@" \
+  'pip install -q --user c3d openpyxl timm einops 2>/dev/null; cd scripts/benchmarks && "$@"' _ "$@" \
   >"$out/$name.log" 2>&1
 code=$?
 # tegrastats keeps logging after its parent is killed; stop only this run's logger, not

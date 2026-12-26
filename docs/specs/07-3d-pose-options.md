@@ -214,6 +214,10 @@ Git, are:
 
 ## 6. Next steps
 
+Step 3 was done on public data in [10](10-monocular-3d-benchmarks.md):
+InstantHMR matched multi-camera triangulation on the knee angle, and the
+lifters didn't, so InstantHMR replaces lifting as the first 3D backend to add.
+
 1. **Lifting first.** Add a lifter after RTMPose-s on the replay clips and
    measure the complete pipeline's FPS, with and without the lifter. Try
    FMPose3D and MotionAGFormer-XS. Decide whether FMPose3D's CC BY-NC-ND
