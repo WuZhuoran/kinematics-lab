@@ -295,8 +295,9 @@ with keypoint noise, so better 2D keypoints pay off directly in 3D.
   points as the model sees them: centimetre offsets between joint centres and
   keypoints move a nearly straight knee's angle by 10–20°.
 - **Monocular 3D ([#79](https://github.com/WuZhuoran/kinematics-lab/issues/79)).**
-  Run the lifting and mesh candidates on MADS single views and on 3DPW next,
-  against the triangulated results above. That isn't done here.
+  Done in [10](10-monocular-3d-benchmarks.md): on MADS single views, InstantHMR
+  matches three-view triangulation on the knee angle, and 2D-to-3D lifting
+  doesn't.
 
 **Not validated:** our cameras, lenses and lighting; live capture; Taekwondo
 with an independent 3D reference; monocular 3D models; Fit3D and HumanSC3D,

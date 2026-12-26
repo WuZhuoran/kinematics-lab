@@ -22,6 +22,7 @@ in [docs/decisions](../decisions/README.md).
 | 07 | [3D and 6D pose options](07-3d-pose-options.md) | Monocular 3D and 6D pose models, with latency measured on the Orin Nano |
 | 08 | [Public datasets](08-public-datasets.md) | Public pose and motion-capture datasets on the Jetson, and which one to use for each check |
 | 09 | [Public-dataset benchmarks](09-public-dataset-benchmarks.md) | 2D accuracy, image-plane angles, kick timing and triangulation measured on those datasets |
+| 10 | [Choosing a kinematics method](10-monocular-3d-benchmarks.md) | Image-plane, monocular 3D and triangulated angles compared on the same data, and which to use |
 
 ## Traceability chain
 
