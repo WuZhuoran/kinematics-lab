@@ -16,7 +16,8 @@ revisit the reasoning instead of rediscovering it.
 | [0008](0008-jetpack-7-python-3-12-container.md) | Run on JetPack 7.2 with Python 3.12 in NVIDIA's PyTorch container | Proposed |
 | [0009](0009-changelog-in-pull-requests-and-restacking.md) | Keep dependent pull requests free of merge conflicts | Proposed |
 | [0010](0010-weighted-movement-accuracy-score.md) | Score movements with weighted metrics and tolerances | Accepted |
-| [0011](0011-raw-frames-in-chunk-files.md) | Record raw frames in chunk files and transcode afterwards | Proposed |
+| [0011](0011-raw-frames-in-chunk-files.md) | Record raw frames in chunk files and transcode afterwards | Accepted |
+| [0012](0012-instanthmr-for-single-camera-3d.md) | Use InstantHMR for 3D angles from a single camera | Accepted |
 
 Proposed decisions `ADR-001` … `ADR-008` in the
 [architecture specification](../specs/05-architecture.md#10-architecture-decision-records-adrs)

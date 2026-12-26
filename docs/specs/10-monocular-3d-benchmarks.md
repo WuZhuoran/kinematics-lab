@@ -37,7 +37,7 @@ It then recommends which method to use for each job.
   accurate (9.4° knee, 124 mm), and its depth needs an assumed body size to be
   converted to metres.
 
-**Recommendation** (decision requested in [#118](https://github.com/WuZhuoran/kinematics-lab/issues/118)):
+**Recommendation**, accepted in [decision 0012](../decisions/0012-instanthmr-for-single-camera-3d.md):
 
 | Job | Method |
 | --- | --- |
