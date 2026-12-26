@@ -24,8 +24,9 @@ in a hardware inventory. Treat compatibility as an open question until tested.
       types, trigger support, resolutions and frame rates.
 - [ ] Verify Spinnaker support for the selected JetPack and ARM64 Linux versions.
       Test camera control on Linux and record any compatibility blockers.
-- [ ] Measure full-body coverage at the intended working distance. Test the
-      Edmund 50 mm lenses before choosing lenses for the front and side views.
+- [ ] Choose lenses for the front and side views and measure full-body coverage
+      at the intended working distance. The Edmund 50 mm lenses are
+      [too narrow](hardware.md#flir-lens-coverage) for this.
 
 ## Capture and replay
 

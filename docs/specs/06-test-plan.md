@@ -105,7 +105,7 @@ in `docs/decisions`.
 | 0.4 | Nicla image confirmed in OpenMV IDE; official Wi-Fi streaming example received on Jetson; FPS and jitter measured | Log + screenshot |
 | 0.5 | Both FLIR models identified: interface, sensor, shutter type, trigger support, resolutions, max FPS | Inventory table |
 | 0.6 | Spinnaker + PySpin installed on Jetson; camera control (exposure/gain) works; blockers listed | Script output |
-| 0.7 | Full-body coverage measured at intended distance for 50 mm and alternative lenses; lens decision recorded | FOV photos + calc |
+| 0.7 | At least 2.4 m vertical coverage measured at the working distance (3–4 m planned) with the lens chosen for each view; lens decision recorded. The 50 mm lenses are ruled out by [calculation](../hardware.md#flir-lens-coverage) | FOV photos + calc |
 
 ### 7.2 Phase 1 – One camera, one person (M1)
 

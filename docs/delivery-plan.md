@@ -43,8 +43,10 @@ clips.
   plus part-time review, an instructor contact and a data steward. Estimates
   are in ideal days. With less capacity, apply the slip rule earlier.
 - **Hardware on hand.** Jetson Orin Nano 8 GB, 500 GB SSD, Nicla Vision, two
-  Teledyne FLIR cameras and Edmund 50 mm lenses. The 50 mm lenses are expected
-  to be too narrow for full-body capture, so replacement lenses may be needed.
+  Teledyne FLIR cameras and two Edmund 50 mm lenses (#59-873). The 50 mm lenses
+  are [too narrow for full-body capture](hardware.md#flir-lens-coverage) with any
+  camera. No other lenses will be bought for now ([#126](https://github.com/WuZhuoran/kinematics-lab/issues/126)), so the FLIR cameras
+  are used for camera and driver work, and Nicla Vision for full-body clips.
 - **Replay first.** Pose, angles and the viewer are built on recorded clips
   ([decision 0002](decisions/0002-replay-before-camera-drivers.md)). The
   developer's own clips, kept local, unblock work before others give consent.
@@ -62,7 +64,7 @@ items; their order is enforced by blocked-by relationships.
 | Sprint | Dates | Phase | Work | Exit check |
 | --- | --- | --- | --- | --- |
 | S0 | Dec 21 – Jan 01 | Plan | Delivery plan, specs, GitHub setup [#8](https://github.com/WuZhuoran/kinematics-lab/issues/8) | Plan merged |
-| S1 | Jan 04 – Jan 15 | 0 | Jetson bring-up [#10](https://github.com/WuZhuoran/kinematics-lab/issues/10), SSD [#11](https://github.com/WuZhuoran/kinematics-lab/issues/11), encoding [#12](https://github.com/WuZhuoran/kinematics-lab/issues/12), FLIR identification and lens order [#13](https://github.com/WuZhuoran/kinematics-lab/issues/13), Python skeleton and CI [#17](https://github.com/WuZhuoran/kinematics-lab/issues/17), consent forms [#19](https://github.com/WuZhuoran/kinematics-lab/issues/19) | Inventory v0.1; lenses ordered if needed |
+| S1 | Jan 04 – Jan 15 | 0 | Jetson bring-up [#10](https://github.com/WuZhuoran/kinematics-lab/issues/10), SSD [#11](https://github.com/WuZhuoran/kinematics-lab/issues/11), encoding [#12](https://github.com/WuZhuoran/kinematics-lab/issues/12), FLIR identification and lens coverage calculation [#13](https://github.com/WuZhuoran/kinematics-lab/issues/13), Python skeleton and CI [#17](https://github.com/WuZhuoran/kinematics-lab/issues/17), consent forms [#19](https://github.com/WuZhuoran/kinematics-lab/issues/19) | Inventory v0.1 |
 | S2 | Jan 18 – Jan 29 | 0 | Nicla stream [#16](https://github.com/WuZhuoran/kinematics-lab/issues/16), PySpin on ARM64 [#14](https://github.com/WuZhuoran/kinematics-lab/issues/14), lens coverage [#15](https://github.com/WuZhuoran/kinematics-lab/issues/15), setup script [#18](https://github.com/WuZhuoran/kinematics-lab/issues/18), Phase 0 report [#20](https://github.com/WuZhuoran/kinematics-lab/issues/20) | **M0** |
 | S3 | Feb 01 – Feb 12 | 1 | Frame contract [#22](https://github.com/WuZhuoran/kinematics-lab/issues/22), replay [#23](https://github.com/WuZhuoran/kinematics-lab/issues/23), recorder [#24](https://github.com/WuZhuoran/kinematics-lab/issues/24), session manifest [#25](https://github.com/WuZhuoran/kinematics-lab/issues/25) | Replay round trip passes |
 | S4 | Feb 15 – Feb 26 | 1 | Nicla source [#26](https://github.com/WuZhuoran/kinematics-lab/issues/26), pose interface [#27](https://github.com/WuZhuoran/kinematics-lab/issues/27), RTMPose [#28](https://github.com/WuZhuoran/kinematics-lab/issues/28), YOLO-pose [#29](https://github.com/WuZhuoran/kinematics-lab/issues/29), clip set starts [#30](https://github.com/WuZhuoran/kinematics-lab/issues/30) | First skeleton overlay |
@@ -107,9 +109,9 @@ gantt
 The [draft project plan](specs/01-project-plan.md) is the starting point.
 This plan changes it in four ways:
 
-1. **Long-lead items start in S1.** Lens coverage is calculated as soon as the
-   FLIR sensors are known, so replacement lenses can be ordered before the S2
-   measurement. Consent forms also start in S1.
+1. **Long-lead items start in S1.** The 50 mm lenses are ruled out by
+   calculation, and no replacement is planned for now
+   ([#126](https://github.com/WuZhuoran/kinematics-lab/issues/126)). Consent forms also start in S1.
 2. **Consent enforcement lands before the demo.** The M1a demo records a real
    person, so consent checks ([#36](https://github.com/WuZhuoran/kinematics-lab/issues/36)) move from Phase 1 acceptance to S6.
 3. **Kick counting is part of M1, not M1a.** M1a shows replay with skeleton and
@@ -165,16 +167,16 @@ formally waived, and no `severity:1` issue is open.
 
 | ID | Risk | Response | Tracked in |
 | --- | --- | --- | --- |
-| R1 | 50 mm lenses can't frame a full body at a usable distance | Calculate in S1, order early, measure in S2 | [#13](https://github.com/WuZhuoran/kinematics-lab/issues/13), [#15](https://github.com/WuZhuoran/kinematics-lab/issues/15) |
+| R1 | 50 mm lenses can't frame a full body at a usable distance. Confirmed by [calculation](hardware.md#flir-lens-coverage): 0.5 m high at 4 m, 2.4 m needed | Accepted for now: no lens purchase ([#126](https://github.com/WuZhuoran/kinematics-lab/issues/126)). Spinnaker work continues with the 50 mm lenses. Full-body FLIR work ([#15](https://github.com/WuZhuoran/kinematics-lab/issues/15), [#51](https://github.com/WuZhuoran/kinematics-lab/issues/51), [#52](https://github.com/WuZhuoran/kinematics-lab/issues/52), [#53](https://github.com/WuZhuoran/kinematics-lab/issues/53)) waits for a shorter lens; test plan criteria 0.7 (M0) and 2.6 (M2) need a waiver at their gates without one | [#13](https://github.com/WuZhuoran/kinematics-lab/issues/13), [#15](https://github.com/WuZhuoran/kinematics-lab/issues/15) |
 | R2 | Nicla rolling shutter and Wi-Fi jitter distort fast kicks | Use Nicla for bring-up only; frame counters; FLIR in Phase 2 | [#16](https://github.com/WuZhuoran/kinematics-lab/issues/16), [#52](https://github.com/WuZhuoran/kinematics-lab/issues/52) |
 | R3 | Software video encoding limits the recording rate | Raw or lossless capture, transcode after the session | [#12](https://github.com/WuZhuoran/kinematics-lab/issues/12), [#24](https://github.com/WuZhuoran/kinematics-lab/issues/24) |
-| R4 | PySpin is incompatible with the chosen JetPack | Verify in S2; pin versions; propose a GenICam fallback | [#14](https://github.com/WuZhuoran/kinematics-lab/issues/14) |
+| R4 | PySpin is incompatible with the chosen JetPack | Resolved: Spinnaker 4.4.0.246 works on JetPack 7.2.2; Aravis works as a fallback | [#14](https://github.com/WuZhuoran/kinematics-lab/issues/14) |
 | R5 | A later use conflicts with model licences | Accepted for Phases 0–2; licences kept in the model registry | [0004](decisions/0004-allow-ultralytics-yolo-pose.md) |
 | R6 | Foot keypoints are poor during fast kicks | Halpe-26 feet; short exposure and higher frame rate; benchmark at kick peaks | [#32](https://github.com/WuZhuoran/kinematics-lab/issues/32), [#53](https://github.com/WuZhuoran/kinematics-lab/issues/53) |
 | R7 | Consent delays data collection | Start in S1; developer and adult volunteers first | [#19](https://github.com/WuZhuoran/kinematics-lab/issues/19) |
 | R8 | The Jetson throttles during long runs | Active cooling; log clocks and temperature | [#33](https://github.com/WuZhuoran/kinematics-lab/issues/33), [#54](https://github.com/WuZhuoran/kinematics-lab/issues/54) |
 | R9 | One developer's capacity | S8 slack, S13 buffer and the slip rule | This plan |
-| R10 | No Jetson GPU runtime or PySpin wheel for the project's Python | GPU runtime resolved by running Python 3.12 in NVIDIA's PyTorch container; PySpin for Python 3.12 still to check | [#10](https://github.com/WuZhuoran/kinematics-lab/issues/10), [#14](https://github.com/WuZhuoran/kinematics-lab/issues/14), [#18](https://github.com/WuZhuoran/kinematics-lab/issues/18), [#74](https://github.com/WuZhuoran/kinematics-lab/issues/74), [0008](decisions/0008-jetpack-7-python-3-12-container.md) |
+| R10 | No Jetson GPU runtime or PySpin wheel for the project's Python | GPU runtime resolved by running Python 3.12 in NVIDIA's PyTorch container; PySpin 4.4.0.246 works with it | [#10](https://github.com/WuZhuoran/kinematics-lab/issues/10), [#14](https://github.com/WuZhuoran/kinematics-lab/issues/14), [#18](https://github.com/WuZhuoran/kinematics-lab/issues/18), [#74](https://github.com/WuZhuoran/kinematics-lab/issues/74), [0008](decisions/0008-jetpack-7-python-3-12-container.md) |
 | R11 | Users read the movement accuracy score as a precise grade, or a different camera view lowers it | Require the same view; always show the metrics; keep it experimental until compared with instructor ratings (BM-06) | [#94](https://github.com/WuZhuoran/kinematics-lab/issues/94), [0010](decisions/0010-weighted-movement-accuracy-score.md) |
 
 ## How the plan maps to GitHub
