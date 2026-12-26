@@ -112,8 +112,11 @@ class LiveView:
                 "none",
                 0.0,
             )
+        image = packet.image
+        if image.ndim == 2:  # monochrome cameras
+            image = cv2.cvtColor(image, cv2.COLOR_GRAY2BGR)
         canvas = draw_pose_frame(
-            packet.image, pose, self._min_score, selected=subject.person_id if subject else None
+            image, pose, self._min_score, selected=subject.person_id if subject else None
         )
         height = min(max(canvas.shape[0], MIN_HEIGHT), MAX_HEIGHT)
         width = round(canvas.shape[1] * height / canvas.shape[0])

@@ -1,4 +1,5 @@
 import threading
+from dataclasses import replace
 
 import cv2
 import numpy as np
@@ -67,6 +68,18 @@ def test_without_live_analysis_the_newest_frame_is_shown():
 
     assert before_the_first_frame is None
     assert shown_frame_id(view.render()) == 2
+
+
+def test_frames_of_a_monochrome_camera_are_shown():
+    view = LiveView(CaptureStats, None, min_score=0.3)
+    [packet] = make_packets(1)
+    grey = np.full((48, 64), 90, dtype=np.uint8)
+
+    view.submit(replace(packet, image=grey, pixel_format="Mono8"))
+
+    canvas = view.render()
+    assert canvas.shape[2] == 3
+    assert shown_frame_id(canvas) == 90  # the grey level
 
 
 def test_frame_rates_and_latency_describe_the_last_two_seconds():
